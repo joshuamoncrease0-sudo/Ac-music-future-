@@ -46,3 +46,7 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#140d22;paddi
 nav button{flex:1;padding:14px;font-size:16px;font-weight:700}
 nav button.sel{background:var(--acc);color:#1a0510}
 ul{padding-left:18px}li{margin:8px 0}
+#tunerNote{font-size:72px;font-weight:900;text-align:center;color:var(--acc2)}
+#tunerCents{text-align:center;font-size:18px;opacity:.9}
+#tunerBar{position:relative;height:14px;background:#33224f;border-radius:7px;margin:16px 8px}
+#tunerNeedle{position:absolute;top:-4px;width:6px;height:22px;background:var(--acc);border-radius:3px;left:50%}

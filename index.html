@@ -29,6 +29,7 @@
    <button id="palm" class="chip">Palm mute: off</button>
    <button id="clearFingers" class="chip">Clear fingers</button>
    <button id="arp" class="chip">Fingerpick</button>
+   <button id="ampToggle" class="chip sel">Amp sim: on</button>
   </div>
  </div>
 
@@ -73,6 +74,15 @@
  <div id="demoInfo">No notes yet.</div>
  <ul id="demoList"></ul>
 </section>
+<section id="tab-live" class="tab">
+ <h2>🎤 Live Instrument</h2>
+ <p class="hint">Plug in your real guitar / sing. Mic pitch detection (Pitchy McLeod method) hears you, shows the note, Ghost harmonizes with what you actually play. Monophonic = one note at a time works best. Headphones stop feedback.</p>
+ <div class="row"><button id="micToggle" class="big">🎤 Start Listening</button></div>
+ <div id="tunerNote">—</div>
+ <div id="tunerCents">tap start, allow mic</div>
+ <div id="tunerBar"><div id="tunerNeedle"></div></div>
+ <div id="liveGhost" class="hint"></div>
+</section>
 </main>
 
 <div id="ghost">
@@ -104,7 +114,10 @@
 <nav>
  <button data-tab="play" class="sel">🎸 Play</button>
  <button data-tab="jam">🎧 Jam</button>
+ <button data-tab="live">🎤 Live</button>
  <button data-tab="demo">🎬 Demo</button>
 </nav>
+<script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tonal/browser/tonal.min.js"></script>
 <script src="app.js"></script>
 </body></html>

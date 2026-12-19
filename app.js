@@ -16,7 +16,7 @@ const GENRES={
 let genreName="Midwest Emo", G=GENRES[genreName];
 
 /* ---------- Audio core ---------- */
-let AC=null,master,verb,verbGain,delaySend;
+let AC=null,master,verb,verbGain,delaySend,ampIn,ampOn=true;
 function audio(){
  if(AC){if(AC.state==="suspended")AC.resume();return AC;}
  AC=new (window.AudioContext||window.webkitAudioContext)();
@@ -32,6 +32,20 @@ function audio(){
  delaySend=AC.createDelay(1);delaySend.delayTime.value=.28;
  const fb=AC.createGain();fb.gain.value=.32;const dw=AC.createGain();dw.gain.value=.18;
  delaySend.connect(fb);fb.connect(delaySend);delaySend.connect(dw);dw.connect(master);
+ /* Amp sim: preamp drive -> tone stack -> cabinet IR convolution (generated) */
+ ampIn=AC.createGain();ampIn.gain.value=1.4;
+ const drive=AC.createWaveShaper();const dc=new Float32Array(512);
+ for(let i=0;i<512;i++){const x=i/256-1;dc[i]=Math.tanh(2.2*x)+0.15*Math.tanh(6*x);}
+ drive.curve=dc;drive.oversample="4x";
+ const bassF=AC.createBiquadFilter();bassF.type="lowshelf";bassF.frequency.value=180;bassF.gain.value=3;
+ const midF=AC.createBiquadFilter();midF.type="peaking";midF.frequency.value=800;midF.Q.value=.8;midF.gain.value=-2;
+ const trebF=AC.createBiquadFilter();trebF.type="highshelf";trebF.frequency.value=3200;trebF.gain.value=4;
+ const cab=AC.createConvolver();const clen=Math.floor(AC.sampleRate*.09);
+ const cbuf=AC.createBuffer(1,clen,AC.sampleRate),cd=cbuf.getChannelData(0);
+ let lp=0;for(let i=0;i<clen;i++){const w=(Math.random()*2-1)*Math.pow(1-i/clen,1.8);lp+=.28*(w-lp);cd[i]=lp*2.4;}
+ cab.buffer=cbuf;
+ const cabGain=AC.createGain();cabGain.gain.value=.9;
+ ampIn.connect(drive);drive.connect(bassF);bassF.connect(midF);midF.connect(trebF);trebF.connect(cab);cab.connect(cabGain);cabGain.connect(master);
  return AC;
 }
 function out(node,wet){node.connect(master);if(wet>0){const g=AC.createGain();g.gain.value=wet;node.connect(g);g.connect(verb);}}
@@ -52,14 +66,15 @@ function pluck(midi,vel=0.8,opts={}){
  const src=AC.createBufferSource();src.buffer=buf;
  const g=AC.createGain();g.gain.value=vel*(opts.bass?0.95:0.6);
  const flt=AC.createBiquadFilter();flt.type="lowpass";
- flt.frequency.value=opts.bass?900:(G.tone==="warm"?2600:G.tone==="dark"?1800:5200);
+ flt.frequency.value=opts.bass?900:(G.tone==="warm"?2600:G.tone==="dark"?1800:3400+3200*vel);
  src.connect(flt);flt.connect(g);
  if(G.tone==="crunch"||opts.slap){
    const ws=AC.createWaveShaper();const curve=new Float32Array(256);
    for(let i=0;i<256;i++){const x=i/128-1;curve[i]=Math.tanh(3*x);}
    ws.curve=curve;g.disconnect();flt.connect(ws);ws.connect(g);
  }
- out(g,opts.bass?0.08:0.3);
+ if(ampOn&&!opts.bass){g.connect(ampIn);const wg=AC.createGain();wg.gain.value=.22;g.connect(wg);wg.connect(verb);}
+ else out(g,opts.bass?0.08:0.3);
  if(G.tone==="twinkle"||G.tone==="wash"){const s=AC.createGain();s.gain.value=.25;g.connect(s);s.connect(delaySend);}
  src.start(t);
  recordNote({type:opts.bass?"bass":"guitar",midi,vel});
@@ -76,7 +91,11 @@ function pianoNote(midi,vel=0.8){
    const og=AC.createGain();og.gain.value=[1,.45,.18,.07][i];
    o.connect(og);og.connect(flt);o.start(t);o.stop(t+2.7);
  });
- flt.connect(g);out(g,.35);
+ flt.connect(g);
+ [730,1090,2440].forEach((ff,i)=>{const bp=AC.createBiquadFilter();
+   bp.type="bandpass";bp.frequency.value=ff*(vStyle==="Choir"?.9:1);bp.Q.value=6;
+   const bg=AC.createGain();bg.gain.value=[.5,.32,.16][i];
+   flt.connect(bp);bp.connect(bg);bg.connect(g);});out(g,.35);
  recordNote({type:"piano",midi,vel});ghostReact(midi);
 }
 function drum(kind,vel=.9){
@@ -420,7 +439,7 @@ $$("#voiceStyles button").forEach(b=>b.onclick=()=>{
 $("#voicePads").innerHTML=[60,62,64,67,69,72,74,76].map(m=>`<button class="pad" data-vm="${m}">${nname(m)}</button>`).join("");
 $$("#voicePads button").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();voiceNote(+b.dataset.vm);}));
 $("#unlock").onclick=()=>{
- audio();AC.resume();
+ audio();AC.resume();initTone();
  $("#status").textContent="Audio ON ✓ guitar → piano → drums → voice";
  strum(1,.8);
  setTimeout(()=>pianoNote(64,.9),650);
@@ -429,4 +448,147 @@ $("#unlock").onclick=()=>{
  setTimeout(()=>voiceNote(69),1750);
  ghostSay("HEAR THAT? we're so back.");
 };
+
+/* ---------- Tone.js enhancement layer (CDN, native fallback) ---------- */
+let toneReady=false,tonePiano=null,toneKick=null,toneHat=null,toneSnare=null,toneChorus=null;
+async function initTone(){
+ if(toneReady||typeof Tone==="undefined")return;
+ try{
+  await Tone.start();
+  const verbT=new Tone.Reverb({decay:2.8,wet:.28}).toDestination();
+  toneChorus=new Tone.Chorus(1.8,3.5,.35).start();
+  tonePiano=new Tone.PolySynth(Tone.Synth,{oscillator:{type:"triangle8"},
+    envelope:{attack:.005,decay:.4,sustain:.25,release:2.2}});
+  tonePiano.connect(toneChorus);toneChorus.connect(verbT);
+  toneKick=new Tone.MembraneSynth({pitchDecay:.04,octaves:7}).toDestination();
+  toneSnare=new Tone.NoiseSynth({noise:{type:"pink"},envelope:{decay:.16}}).connect(verbT);
+  toneHat=new Tone.MetalSynth({envelope:{attack:.001,decay:.06,release:.03},harmonicity:5.1}).toDestination();
+  toneReady=true;
+  $("#status").textContent="Audio ON ✓ Tone.js engine + amp sim + theory brain loaded";
+ }catch(e){/* native engine still works */}
+}
+const _pianoNative=pianoNote;
+pianoNote=function(midi,vel=.8){
+ if(toneReady&&tonePiano){
+   try{tonePiano.triggerAttackRelease(Tone.Frequency(midi,"midi").toNote(),"2n",undefined,vel);
+   recordNote({type:"piano",midi,vel});ghostReact(midi);return;}catch(e){}
+ }
+ _pianoNative(midi,vel);
+};
+const _drumNative=drum;
+drum=function(kind,vel=.9){
+ if(toneReady){
+   try{
+     if(kind==="kick"){toneKick.triggerAttackRelease("C1","8n",undefined,vel);return;}
+     if(kind==="808"){toneKick.triggerAttackRelease("A0","2n",undefined,vel);return;}
+     if(kind==="snare"){toneSnare.triggerAttackRelease("16n",undefined,vel*.8);return;}
+     if(kind==="hat"){toneHat.triggerAttackRelease("G6","32n",undefined,vel*.5);return;}
+   }catch(e){}
+ }
+ _drumNative(kind,vel);
+};
+
+/* ---------- Tonal.js theory brain: ghost prediction + in-key harmony ---------- */
+function genreScaleMidis(){
+ if(typeof Tonal!=="undefined"){
+   try{
+     const root=CHORDS[G.prog[0]]?NAMES[CHORDS[G.prog[0]].root%12]:"E";
+     const minor=/m(?!aj)/.test(G.prog[0]);
+     const sc=Tonal.Scale.get(root+" "+(minor?"minor pentatonic":"major pentatonic"));
+     if(sc&&sc.notes&&sc.notes.length)
+       return sc.notes.map(n=>Tonal.Note.midi(n+"4")).filter(Boolean);
+   }catch(e){}
+ }
+ return G.scale;
+}
+function ghostNextNotes(fromMidi){
+ const scale=genreScaleMidis();
+ const near=scale.map(m=>m+12*Math.round((fromMidi-m)/12));
+ return near.filter(m=>m>fromMidi&&m<=fromMidi+12).slice(0,3);
+}
+const _ghostHarmNative=ghostHarmonize;
+ghostHarmonize=function(midi){
+ if(ghostMuted)return;
+ const now=Date.now();if(now-lastGhost<900)return;lastGhost=now;
+ const scale=genreScaleMidis();
+ const cands=[];
+ scale.forEach(m=>{for(let o=-1;o<=1;o++){const c=m+12*o+12;
+   if(c>midi+2&&c<=midi+14)cands.push(c);}});
+ const harm=cands.length?pick(cands):midi+7;
+ setTimeout(()=>{
+   audio();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+   o.type="sine";o.frequency.value=mf(harm);
+   const vib=AC.createOscillator(),vg=AC.createGain();
+   vib.frequency.value=5.4;vg.gain.value=mf(harm)*.006;vib.connect(vg);vg.connect(o.frequency);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.06);
+   g.gain.exponentialRampToValueAtTime(.0001,t+1.2);
+   o.connect(g);out(g,.6);o.start(t);vib.start(t);o.stop(t+1.3);vib.stop(t+1.3);
+ },180);
+ if(Math.random()<.35)ghostSay(pick(["in-key harmony. theory brain engaged 🧠","tapped in, on scale, obviously","ghost note → "+nname(harm)+" 👻"]));
+};
+
+/* ---------- Live instrument mic: Pitchy (McLeod) + autocorrelation fallback ---------- */
+let micOn=false,micStream=null,micRAF=null,pitchDetector=null,lastLiveNote=-1,lastLiveAt=0;
+function autocorrPitch(buf,sr){
+ let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];
+ rms=Math.sqrt(rms/buf.length);if(rms<.012)return[-1,0];
+ let best=-1,bestCorr=0;
+ for(let lag=Math.floor(sr/800);lag<Math.floor(sr/60);lag++){
+   let c=0;for(let i=0;i<buf.length-lag;i+=2)c+=buf[i]*buf[i+lag];
+   if(c>bestCorr){bestCorr=c;best=lag;}
+ }
+ return best>0?[sr/best,Math.min(1,bestCorr/(rms*rms*buf.length/2))]:[-1,0];
+}
+async function toggleMic(){
+ const btn=$("#micToggle");
+ if(micOn){micOn=false;cancelAnimationFrame(micRAF);
+   if(micStream)micStream.getTracks().forEach(t=>t.stop());
+   btn.textContent="🎤 Start Listening";$("#tunerNote").textContent="—";
+   $("#tunerCents").textContent="mic off";return;}
+ audio();
+ try{
+   micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ }catch(e){
+   $("#tunerCents").textContent="Mic blocked — allow microphone in browser settings, use headphones.";
+   ghostSay("mic said no. check permissions, I believe in you");return;
+ }
+ const src=AC.createMediaStreamSource(micStream);
+ const analyser=AC.createAnalyser();analyser.fftSize=4096;src.connect(analyser);
+ const buf=new Float32Array(analyser.fftSize);
+ if(!pitchDetector){
+   try{const mod=await import("https://esm.sh/pitchy@4");
+     pitchDetector=mod.PitchDetector.forFloat32Array(analyser.fftSize);
+   }catch(e){pitchDetector=null;}
+ }
+ micOn=true;btn.textContent="⏹ Stop Listening";
+ ghostSay("I'M LISTENING. play your real guitar. no pressure 😌");
+ const loop=()=>{
+   if(!micOn)return;
+   analyser.getFloatTimeDomainData(buf);
+   let freq=-1,clarity=0;
+   if(pitchDetector){[freq,clarity]=pitchDetector.findPitch(buf,AC.sampleRate);}
+   else{[freq,clarity]=autocorrPitch(buf,AC.sampleRate);}
+   if(freq>55&&freq<1200&&clarity>.82){
+     const midiFloat=69+12*Math.log2(freq/440);
+     const midi=Math.round(midiFloat),cents=Math.round((midiFloat-midi)*100);
+     $("#tunerNote").textContent=nname(midi);
+     $("#tunerCents").textContent=(cents>0?"+":"")+cents+" cents "+(Math.abs(cents)<8?"✓ in tune":cents>0?"(sharp)":"(flat)");
+     $("#tunerNeedle").style.left=(50+Math.max(-50,Math.min(50,cents)))+"%";
+     const now=Date.now();
+     if(midi!==lastLiveNote&&now-lastLiveAt>350){
+       lastLiveNote=midi;lastLiveAt=now;
+       recordNote({type:"guitar",midi,vel:.8});
+       ghostHarmonize(midi);
+       const nx=ghostNextNotes(midi);
+       $("#liveGhost").textContent="ghost future → "+nx.map(nname).join(" · ");
+     }
+   }
+   micRAF=requestAnimationFrame(loop);
+ };
+ loop();
+}
+$("#micToggle").onclick=toggleMic;
+$("#ampToggle").onclick=e=>{ampOn=!ampOn;
+ e.target.textContent="Amp sim: "+(ampOn?"on":"off");e.target.classList.toggle("sel",ampOn);};
+
 drawGuitar();drawBass();applyGenre(genreName);loadDemos();

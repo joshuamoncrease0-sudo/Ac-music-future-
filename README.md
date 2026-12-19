@@ -1,14 +1,15 @@
-# Music Future Vision — standalone app
+# Music Future Vision
 
-Static site, no build step. Open `index.html` or deploy the folder to Vercel / GitHub Pages.
+Guitar-first music game: hear/see the future of your song as you play.
+Ghost notes, genre worlds, demo recorder, real-instrument mic mode + phone play mode.
 
-- Guitar: multi-touch finger placement (2 fingers = Em, 3 = G), chord locks, swipe strum, palm mute, fingerpick
-- Piano: 2 octaves, multi-touch, chord pads with accompaniment
-- Bass: fretboard + slap
-- Voices: Pop/Rock/Scream/Rap/Choir/Soul, pitch + octave sliders, reverb
-- Genres: Midwest Emo, Soul/R&B · Steve Lacy, Rap/Trap, Pop, Shoegaze, Skater Pop-Punk
-- Ghost companion: corner, hideable, harmonizes/taps in, mute toggle
-- Jam mode backing groove + ghost chord guidance
-- Demo recorder: record, playback, save to localStorage
+## Engine (all free/open, CDN, no build step)
+- **Tone.js 15.1.22** — PolySynth piano/Rhodes-style keys, Membrane/Noise/Metal drums, Chorus + Reverb. Native WebAudio fallback if CDN fails.
+- **Tonal.js** — music-theory brain: genre scales, in-key Ghost harmonization, ghost-next-note prediction.
+- **Pitchy (McLeod Pitch Method)** via esm.sh — live mic pitch detection/tuner; autocorrelation fallback.
+- **Amp sim** — preamp drive (4x oversampled waveshaper) → tone stack → generated cabinet-IR convolution.
+- **Karplus-Strong** physical-model guitar/bass strings, velocity-bright pick attack, palm mute, slap.
 
-iPhone-first (390px), bottom tabs, tap "Sound ON + Test" to unlock audio.
+Static site: works on Vercel / GitHub Pages. iPhone Safari: tap Sound ON first.
+
+Built by Ac + Muse, Dec 2026.
