@@ -14,3 +14,5 @@ Static site: works on Vercel / GitHub Pages. iPhone Safari: tap Sound ON first.
 
 Built by Ac + Muse, Dec 2026.
 - Visual singing anatomy: animated mouth/jaw/tongue, throat + vibrating vocal cords, breath/airflow + lungs, pitch line — synced to voice pads, live mic, and Ghost harmony (her mouth moves too). Stylized learning diagram, not medical.
+- Realistic drums: layered transient+body+noise synthesis, kick/snare/rim/3 toms/closed+open hat/crash/ride, velocity by tap position, ghost/flam/drag/hold-roll/choke techniques, genre kits (emo/rock/soul/trap), 16-step sequencer with presets.
+- Finger techniques that make sense: guitar lead mode (bend by dragging, shake vibrato, slide, hammer-on/pull-off, top-edge harmonics, palm-pressure slider), piano glide + tap-position velocity + hold sustain pedal, bass slide/bend/vibrato. Jam freedom first — phone playing tweaked close to real, never locked in.

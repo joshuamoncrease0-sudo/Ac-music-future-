@@ -86,3 +86,24 @@ ul{padding-left:18px}li{margin:9px 0;color:var(--mut)}
 .breathTrack{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}
 .breathFill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .12s}
 .breathLabel{font-size:11px;letter-spacing:.12em;color:var(--mut);margin-top:8px;font-weight:800}
+
+/* drums + sequencer + expressive touch */
+#drumKit{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0;touch-action:none;user-select:none}
+.drumPad{min-height:96px;border-radius:50%/42%;font-weight:900;font-size:15px;line-height:1.25;padding:10px;
+ background:radial-gradient(circle at 50% 42%,#fafaf9 0 34%,#d6d3d1 35% 58%,#78716c 59% 72%,#292524 73%);
+ color:#1c1917;border:3px solid rgba(255,255,255,.25);box-shadow:0 14px 28px rgba(0,0,0,.5),inset 0 -10px 18px rgba(0,0,0,.28)}
+.drumPad small{display:block;font-size:10.5px;font-weight:700;opacity:.65;letter-spacing:.08em}
+.drumPad.cymbal{background:radial-gradient(circle at 50% 45%,#fef9c3 0 18%,#facc15 19% 48%,#a16207 49% 70%,#713f12 71%);color:#422006;border-radius:50%}
+.drumPad.kickPad{background:radial-gradient(circle at 50% 48%,#27272a 0 42%,#09090b 43% 68%,#7c2d12 69%);color:#fff}
+.drumPad.hit{transform:scale(.94);filter:brightness(1.25)}
+.seqTitle{font-family:Fraunces,serif;font-size:24px;margin:20px 0 2px}
+#sequencer{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin:10px 0;touch-action:manipulation}
+.seqStep{height:52px;border-radius:13px;padding:2px;font-size:11px;font-weight:900;background:rgba(255,255,255,.07)}
+.seqStep.beat{border-color:color-mix(in srgb,var(--acc2) 65%,transparent)}
+.seqStep.on{background:linear-gradient(150deg,var(--acc),var(--acc2));color:#16081f}
+.seqStep.playing{outline:3px solid #fff;outline-offset:1px}
+#sustainPedal{touch-action:none;user-select:none}
+#sustainPedal.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#16081f}
+.fret{touch-action:none}
+.fret.techOn{box-shadow:inset 0 0 0 3px var(--acc2),0 0 20px color-mix(in srgb,var(--acc2) 70%,transparent)}
+#techReadout{min-height:20px;color:var(--acc2);font-weight:700}

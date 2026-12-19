@@ -19,10 +19,15 @@
   <button data-inst="piano" class="chip">Piano</button>
   <button data-inst="bass" class="chip">Bass</button>
   <button data-inst="voice" class="chip">Voice</button>
+  <button data-inst="drums" class="chip">🥁 Drums</button>
  </div>
 
  <div id="view-guitar" class="view">
-  <div class="hint">Hold fingers on frets with one hand (2 fingers = Em, 3 = G), swipe the STRUM zone with the other. Or tap a chord lock, then strum.</div>
+  <div class="hint">Chords: hold fingers (2 = Em, 3 = G), swipe STRUM with the other hand. Lead: play a fret, drag ↑ to bend, shake for vibrato, slide across frets, tap higher fret = hammer-on, lift = pull-off, light touch at top edge = harmonic ✨</div>
+  <div class="row">
+   <button id="gModeChord" class="chip sel">🤚 Chord fingers</button>
+   <button id="gModeLead" class="chip">🎸 Lead techniques</button>
+  </div>
   <div class="row" id="chordLocks"></div>
   <div id="chordName">Open strings</div>
   <div id="fretboard"></div>
@@ -33,16 +38,19 @@
    <button id="arp" class="chip">Fingerpick</button>
    <button id="ampToggle" class="chip sel">Amp sim: on</button>
   </div>
+  <label>Palm pressure <input type="range" id="palmPressure" min="0" max="100" value="55"> <span id="palmLabel">medium chunk</span></label>
+  <div id="techReadout" class="hint">Technique: —</div>
  </div>
 
  <div id="view-piano" class="view hidden">
-  <div class="hint">Two octaves. Multi-touch — play chords with one hand. Chord pads add accompaniment.</div>
+  <div class="hint">Two octaves, multi-touch. Tap low on a key = loud, high = soft. Drag across keys to glide. Hold the pedal and let it ring.</div>
   <div class="row" id="pianoChords"></div>
   <div id="piano"></div>
+  <div class="row"><button id="sustainPedal" class="big">🦶 Hold sustain pedal</button></div>
  </div>
 
  <div id="view-bass" class="view hidden">
-  <div class="hint">Tap frets to play basslines.</div>
+  <div class="hint">Play a fret, then slide across frets, drag ↑ to bend, shake for that wobbly vibrato. Freedom — jam.</div>
   <div id="bassboard"></div>
   <div class="row"><button id="slap" class="chip">Slap: off</button></div>
  </div>
@@ -55,6 +63,38 @@
   <label>Octave <input type="range" id="vOct" min="-1" max="1" step="1" value="0"></label>
   <label>Reverb <input type="range" id="vVerb" min="0" max="100" value="40"></label>
   <div class="row" id="voicePads"></div>
+ </div>
+
+ <div id="view-drums" class="view hidden">
+  <div class="hint">Real kit energy: center of pad = loud, edge = soft/ghost. Hold a pad to roll, grab a cymbal to choke it. Nothing locks you in — just play.</div>
+  <div class="row">
+   <select id="kitSelect" aria-label="Drum kit">
+    <option value="emo">Emo / Midwest kit</option>
+    <option value="rock">Rock kit</option>
+    <option value="soul">Soul kit</option>
+    <option value="trap">Trap kit</option>
+   </select>
+   <button id="hatToggle" class="chip">Hi-hat: closed</button>
+  </div>
+  <div class="row" id="drumTech">
+   <button data-tech="normal" class="chip sel">Normal</button>
+   <button data-tech="ghost" class="chip">Ghost</button>
+   <button data-tech="flam" class="chip">Flam</button>
+   <button data-tech="drag" class="chip">Drag</button>
+   <button data-tech="roll" class="chip">Hold = Roll</button>
+   <button data-tech="choke" class="chip">Choke cymbal</button>
+  </div>
+  <div id="drumKit"></div>
+  <h3 class="seqTitle">Step sequencer</h3>
+  <p class="hint">Pick a drum, tap steps, press play. Preset loads a groove for your kit — then mess it up your way.</p>
+  <div class="row" id="seqLanes"></div>
+  <div id="sequencer"></div>
+  <div class="row">
+   <button id="seqPlay" class="big">▶ Play groove</button>
+   <button id="seqPreset" class="chip">Load preset</button>
+   <button id="seqClear" class="chip">Clear</button>
+  </div>
+  <label>Tempo <input type="range" id="seqTempo" min="60" max="180" value="120"> <span id="seqTempoLabel">120 BPM</span></label>
  </div>
 </section>
 
