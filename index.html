@@ -117,6 +117,82 @@
  <div id="demoInfo">No notes yet.</div>
  <ul id="demoList"></ul>
 </section>
+<section id="tab-tuner" class="tab">
+ <h2>🎯 Tuner</h2>
+ <p class="hint">Tune anything. Pick your instrument, tap Start, play one string at a time — it finds the string for you. Tap a string to lock onto it + hear its reference tone. Headphones stop feedback.</p>
+ <div class="row">
+  <select id="tunerPreset" aria-label="Instrument and tuning">
+   <optgroup label="Guitar">
+    <option>Guitar · Standard</option>
+    <option>Guitar · Drop D</option>
+    <option>Guitar · DADGAD</option>
+    <option>Guitar · FACGCE (Midwest emo)</option>
+    <option>Guitar · Half-step down</option>
+   </optgroup>
+   <optgroup label="More instruments">
+    <option>Bass · Standard</option>
+    <option>Ukulele · Standard</option>
+    <option>Violin · Standard</option>
+    <option>Chromatic · any instrument</option>
+   </optgroup>
+   <optgroup label="★ My tunings / songs" id="uniSavedGroup"></optgroup>
+  </select>
+  <select id="a4Select" aria-label="A4 calibration">
+   <option value="440">A4 = 440</option>
+   <option value="442">A4 = 442</option>
+   <option value="432">A4 = 432</option>
+  </select>
+ </div>
+ <div class="row"><button id="uniMic" class="big">🎤 Start Tuner</button></div>
+ <div class="row" id="uniDisplayRow">
+  <button id="uniWords" class="chip sel">💬 Words</button>
+  <button id="uniNumbers" class="chip">🔢 Numbers</button>
+  <span class="hint">Words = plain language · Numbers = Hz + cents</span>
+ </div>
+ <div id="uniGauge">
+  <svg viewBox="0 0 320 190" aria-label="Tuning needle">
+   <path d="M30 170 A140 140 0 0 1 290 170" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="14" stroke-linecap="round"/>
+   <path d="M145.6 32.2 A140 140 0 0 1 174.4 32.2" fill="none" stroke="#34d399" stroke-width="14" stroke-linecap="round" opacity=".85"/>
+   <g id="uniTicks"></g>
+   <g id="uniNeedleG"><line x1="160" y1="170" x2="160" y2="48" stroke="#f472b6" stroke-width="5" stroke-linecap="round"/></g>
+   <circle cx="160" cy="170" r="11" fill="#f7f2ff"/>
+   <text x="34" y="188" fill="rgba(247,242,255,.6)" font-size="13" font-weight="700">♭ flat</text>
+   <text x="252" y="188" fill="rgba(247,242,255,.6)" font-size="13" font-weight="700">sharp ♯</text>
+  </svg>
+  <div id="uniNote">—</div>
+  <div id="uniTarget">pick a tuning, tap Start</div>
+  <div id="uniCents"></div>
+  <div id="uniHint">play one string, let it ring</div>
+ </div>
+ <div id="uniStrings"></div>
+ <div class="row">
+  <button id="uniAuto" class="chip sel">🤖 Auto-detect string</button>
+  <button id="uniPlayAll" class="chip">▶ Hear all strings</button>
+  <span id="uniProgress" class="hint"></span>
+ </div>
+ <div class="row"><button id="uniCustomBtn" class="big">✏️ Custom tuning — any string, any note</button></div>
+ <div id="uniEditor" class="hidden">
+  <div id="uniEditTitle">Set target note</div>
+  <p class="hint">Tap a string above, then set its exact target — like tuning your low E down to D for one song. The tuner guides that string to that exact note.</p>
+  <div class="row">
+   <button id="uniSemiDown" class="chip">− semitone</button>
+   <select id="uniNoteSel" aria-label="Target note"></select>
+   <select id="uniOctSel" aria-label="Target octave"></select>
+   <button id="uniSemiUp" class="chip">+ semitone</button>
+  </div>
+  <div class="row">
+   <button id="uniHearTarget" class="chip small">▶ Hear target</button>
+   <button id="uniAddString" class="chip small">+ string</button>
+   <button id="uniRemoveString" class="chip small">− string</button>
+  </div>
+  <div class="row">
+   <input id="uniSaveName" placeholder="Name it — song / tuning name" maxlength="40">
+   <button id="uniSave" class="chip">💾 Save tuning</button>
+   <button id="uniDeleteSaved" class="chip small hidden">Delete saved</button>
+  </div>
+ </div>
+</section>
+
 <section id="tab-live" class="tab">
  <h2>🎤 Live Instrument</h2>
  <p class="hint">Plug in your real guitar / sing. Mic pitch detection (Pitchy McLeod method) hears you, shows the note, Ghost harmonizes with what you actually play. Monophonic = one note at a time works best. Headphones stop feedback.</p>
@@ -159,6 +235,7 @@
 <nav>
  <button data-tab="play" class="sel">🎸 Play</button>
  <button data-tab="jam">🎧 Jam</button>
+ <button data-tab="tuner">🎯 Tuner</button>
  <button data-tab="live">🎤 Live</button>
  <button data-tab="demo">🎬 Demo</button>
 </nav>

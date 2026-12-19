@@ -107,3 +107,37 @@ ul{padding-left:18px}li{margin:9px 0;color:var(--mut)}
 .fret{touch-action:none}
 .fret.techOn{box-shadow:inset 0 0 0 3px var(--acc2),0 0 20px color-mix(in srgb,var(--acc2) 70%,transparent)}
 #techReadout{min-height:20px;color:var(--acc2);font-weight:700}
+
+/* universal tuner */
+nav button{font-size:13px;padding:13px 2px}
+#tunerPreset{flex:1;min-width:0}
+#uniGauge{margin:14px 0;padding:16px 14px 18px;border-radius:26px;text-align:center;
+ background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025));border:1px solid var(--line);
+ box-shadow:0 18px 40px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14);transition:box-shadow .25s}
+#uniGauge svg{width:min(100%,340px);height:auto;display:block;margin:0 auto}
+#uniNeedleG{transform-origin:160px 170px;transition:transform .1s linear}
+#uniGauge.inTune{box-shadow:0 0 0 2px #34d399,0 0 42px rgba(52,211,153,.45)}
+#uniGauge.inTune #uniNeedleG line{stroke:#34d399}
+#uniNote{font-family:Fraunces,serif;font-size:76px;font-weight:900;line-height:1;color:var(--acc2);
+ text-shadow:0 0 32px color-mix(in srgb,var(--acc2) 55%,transparent);transition:opacity .3s}
+#uniGauge.inTune #uniNote{color:#34d399}
+#uniNote.dim{opacity:.3}
+#uniTarget{font-size:17px;font-weight:800;margin-top:4px}
+#uniCents{font-size:15px;color:var(--mut);min-height:20px}
+#uniHint{font-size:19px;font-weight:900;margin-top:6px;color:var(--acc)}
+#uniGauge.inTune #uniHint{color:#34d399}
+#uniStrings{display:flex;gap:8px;margin:14px 0}
+.uniString{flex:1;min-width:0;padding:14px 2px;border-radius:18px;font-weight:900;font-size:16px;line-height:1.3;
+ background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.02))}
+.uniString small{display:block;font-size:10.5px;font-weight:700;color:var(--mut)}
+.uniString.active{outline:3px solid var(--acc2);outline-offset:1px;background:color-mix(in srgb,var(--acc2) 22%,transparent)}
+.uniString.done{background:linear-gradient(150deg,#34d399,#059669);color:#04150d}
+.uniString.done small{color:rgba(4,21,13,.7)}
+#uniProgress{font-weight:800;color:var(--acc2)}
+#uniEditor{margin:6px 0 14px;padding:16px;border-radius:24px;border:1px solid var(--line);
+ background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025));box-shadow:0 18px 40px rgba(0,0,0,.4)}
+#uniEditTitle{font-family:Fraunces,serif;font-size:22px;font-weight:900;color:var(--acc2)}
+#uniNoteSel,#uniOctSel{font-size:17px;font-weight:800;padding:12px 16px}
+#uniSaveName{flex:1;min-width:150px;background:var(--card);color:var(--txt);border:1px solid var(--line);
+ border-radius:999px;padding:12px 16px;font:600 14px Outfit,sans-serif}
+#uniSaveName::placeholder{color:var(--mut)}

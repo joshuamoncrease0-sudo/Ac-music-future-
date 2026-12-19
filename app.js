@@ -845,14 +845,43 @@ ghostHarmonize=function(midi){
 /* ---------- Live instrument mic: Pitchy (McLeod) + autocorrelation fallback ---------- */
 let micOn=false,micStream=null,micRAF=null,pitchDetector=null,lastLiveNote=-1,lastLiveAt=0;
 function autocorrPitch(buf,sr){
+ // YIN pitch detection (fallback when Pitchy CDN unavailable)
  let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];
  rms=Math.sqrt(rms/buf.length);if(rms<.012)return[-1,0];
- let best=-1,bestCorr=0;
- for(let lag=Math.floor(sr/800);lag<Math.floor(sr/60);lag++){
-   let c=0;for(let i=0;i<buf.length-lag;i+=2)c+=buf[i]*buf[i+lag];
-   if(c>bestCorr){bestCorr=c;best=lag;}
+ const minLag=Math.floor(sr/1600),maxLag=Math.min(Math.floor(sr/30),buf.length-2);
+ const W=Math.min(2048,buf.length-maxLag);
+ if(W<256)return[-1,0];
+ const d=new Float32Array(maxLag+1);
+ for(let lag=minLag;lag<=maxLag;lag++){
+   let sum=0;
+   for(let i=0;i<W;i++){const diff=buf[i]-buf[i+lag];sum+=diff*diff;}
+   d[lag]=sum;
  }
- return best>0?[sr/best,Math.min(1,bestCorr/(rms*rms*buf.length/2))]:[-1,0];
+ // cumulative mean normalized difference
+ const cmnd=new Float32Array(maxLag+1);cmnd[0]=1;let running=0;
+ for(let lag=1;lag<=maxLag;lag++){
+   running+=d[lag];
+   cmnd[lag]=running>0?d[lag]*lag/running:1;
+ }
+ let lag=-1;
+ for(let l=minLag;l<=maxLag;l++){
+   if(cmnd[l]<.15){
+     while(l+1<=maxLag&&cmnd[l+1]<cmnd[l])l++;
+     lag=l;break;
+   }
+ }
+ if(lag<0){ // no clear period: take global minimum if it's convincing
+   let best=1e9;
+   for(let l=minLag;l<=maxLag;l++)if(cmnd[l]<best){best=cmnd[l];lag=l;}
+   if(best>.35)return[-1,0];
+ }
+ // parabolic interpolation for sub-sample accuracy
+ let shift=0;
+ if(lag>minLag&&lag<maxLag){
+   const a=cmnd[lag-1],b=cmnd[lag],c=cmnd[lag+1],den=a-2*b+c;
+   if(den!==0)shift=.5*(a-c)/den;
+ }
+ return[sr/(lag+shift),Math.max(0,Math.min(1,1-cmnd[lag]))];
 }
 async function toggleMic(){
  const btn=$("#micToggle");
@@ -860,6 +889,7 @@ async function toggleMic(){
    if(micStream)micStream.getTracks().forEach(t=>t.stop());
    btn.textContent="🎤 Start Listening";$("#tunerNote").textContent="—";
    $("#tunerCents").textContent="mic off";return;}
+ if(uniOn)stopUniMic(); // one mic at a time: tuner + live share the ear
  audio();
  try{
    micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -883,7 +913,7 @@ async function toggleMic(){
    let freq=-1,clarity=0;
    if(pitchDetector){[freq,clarity]=pitchDetector.findPitch(buf,AC.sampleRate);}
    else{[freq,clarity]=autocorrPitch(buf,AC.sampleRate);}
-   if(freq>55&&freq<1200&&clarity>.82){
+   if(freq>30&&freq<1600&&clarity>.82){
      const midiFloat=69+12*Math.log2(freq/440);
      const midi=Math.round(midiFloat),cents=Math.round((midiFloat-midi)*100);
      $("#tunerNote").textContent=nname(midi);
@@ -1075,3 +1105,319 @@ $("#palmPressure").oninput=e=>{
 })();
 
 buildAnatomy();drawGuitar();drawBass();buildDrums();applyGenre(genreName);loadDemos();
+
+/* ---------- Universal tuner: any instrument, string-by-string ---------- */
+const TUNINGS={
+ "Guitar · Standard":{inst:"guitar",strings:[["6 · E",40],["5 · A",45],["4 · D",50],["3 · G",55],["2 · B",59],["1 · e",64]]},
+ "Guitar · Drop D":{inst:"guitar",strings:[["6 · D",38],["5 · A",45],["4 · D",50],["3 · G",55],["2 · B",59],["1 · e",64]]},
+ "Guitar · DADGAD":{inst:"guitar",strings:[["6 · D",38],["5 · A",45],["4 · D",50],["3 · G",55],["2 · A",57],["1 · d",62]]},
+ "Guitar · FACGCE (Midwest emo)":{inst:"guitar",strings:[["6 · F",41],["5 · A",45],["4 · C",48],["3 · G",55],["2 · C",60],["1 · e",64]]},
+ "Guitar · Half-step down":{inst:"guitar",strings:[["6 · E♭",39],["5 · A♭",44],["4 · D♭",49],["3 · G♭",54],["2 · B♭",58],["1 · e♭",63]]},
+ "Bass · Standard":{inst:"bass",strings:[["4 · E",28],["3 · A",33],["2 · D",38],["1 · G",43]]},
+ "Ukulele · Standard":{inst:"uke",strings:[["4 · G",67],["3 · C",60],["2 · E",64],["1 · A",69]]},
+ "Violin · Standard":{inst:"violin",strings:[["4 · G",55],["3 · D",62],["2 · A",69],["1 · E",76]]},
+ "Chromatic · any instrument":{inst:"chromatic",strings:[]}
+};
+let uniPreset="Guitar · Standard",uniManual=-1,uniDone=new Set(),uniCustom=null,uniSavedName=null;
+function uniCurrent(){return uniCustom||TUNINGS[uniPreset];}
+let uniOn=false,uniStream=null,uniRAF=null,uniSmooth=null,uniInTuneSince=null,uniLastHeard=0,uniActive=-1;
+const uniA4=()=>+($("#a4Select")?$("#a4Select").value:440);
+const uniFreq=midi=>uniA4()*Math.pow(2,(midi-69)/12);
+const uniCents=(midiFloat,targetMidi)=>(midiFloat-targetMidi)*100;
+let uniDisplay="words";
+try{uniDisplay=localStorage.getItem("mfv-tuner-display")==="numbers"?"numbers":"words";}catch(e){}
+const spellNote=midi=>NAMES[midi%12].replace("#"," sharp")+(NAMES[midi%12].includes("#")?"":" natural");
+function uniWordsFor(cents){
+ const abs=Math.abs(cents),dir=cents<0?"flat":"sharp",turn=cents<0?"turn up":"turn down",arrow=cents<0?"↑":"↓";
+ if(abs<=5)return{main:"perfect — that's the note 🎯",hint:"✓ PERFECT — hold it, don't touch that peg"};
+ if(abs<=15)return{main:"almost there — a tiny bit "+dir,hint:turn+" slowly "+arrow+" just a hair"};
+ if(abs<=35)return{main:"a little "+dir,hint:turn+" slowly "+arrow};
+ if(abs<=70)return{main:"pretty "+dir,hint:"keep "+turn.replace("turn","turning")+" "+arrow};
+ return{main:"way "+dir,hint:turn+" a lot "+arrow+" — or check you're on the right string"};
+}
+function uniSetDisplay(mode){
+ uniDisplay=mode==="numbers"?"numbers":"words";
+ try{localStorage.setItem("mfv-tuner-display",uniDisplay);}catch(e){}
+ $("#uniWords").classList.toggle("sel",uniDisplay==="words");
+ $("#uniNumbers").classList.toggle("sel",uniDisplay==="numbers");
+ renderUniStrings();
+}
+function uniNearestString(midiFloat,strings){
+ let best=-1,bestDist=1e9;
+ strings.forEach((s,i)=>{const d=Math.abs(midiFloat-s[1]);if(d<bestDist){bestDist=d;best=i;}});
+ return best;
+}
+function uniRefTone(midi){
+ audio();const inst=uniCurrent().inst;
+ if(uniA4()===440&&(inst==="guitar"||inst==="bass"||inst==="uke")){
+   pluck(midi,.9,{bass:inst==="bass",noRecord:true,noGhost:true});return;
+ }
+ const t=AC.currentTime,f=uniFreq(midi),g=AC.createGain();
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.42,t+.02);
+ g.gain.setValueAtTime(.42,t+1.1);g.gain.exponentialRampToValueAtTime(.0001,t+2);
+ [1,2,3].forEach((h,i)=>{const o=AC.createOscillator();o.type=i?"sine":"triangle";
+   o.frequency.value=f*h;const og=AC.createGain();og.gain.value=[1,.35,.12][i];
+   o.connect(og);og.connect(g);o.start(t);o.stop(t+2.1);});
+ out(g,.25);
+}
+function uniProgressText(){
+ const total=uniCurrent().strings.length;
+ $("#uniProgress").textContent=total?uniDone.size+"/"+total+" strings ✓":"";
+}
+function renderUniStrings(){
+ const strings=uniCurrent().strings,box=$("#uniStrings");
+ box.innerHTML=strings.map((s,i)=>
+  `<button class="uniString${uniDone.has(i)?" done":""}${i===uniActive?" active":""}" data-uni="${i}">${uniDone.has(i)?"✓ ":""}${s[0]}<small>${uniDisplay==="words"?spellNote(s[1]):nname(s[1])+" · "+uniFreq(s[1]).toFixed(1)+" Hz"}</small></button>`).join("");
+ box.querySelectorAll(".uniString").forEach(b=>b.onclick=()=>{
+   const i=+b.dataset.uni;uniManual=i;uniActive=i;
+   $("#uniAuto").classList.remove("sel");
+   uniRefTone(strings[i][1]);renderUniStrings();
+   $("#uniTarget").textContent="locked: string "+strings[i][0]+" ("+nname(strings[i][1])+")";
+   $("#uniHint").textContent="match that tone, then check the needle";
+   ghostSay("string "+strings[i][0]+". hear it? now be it.");
+   if(uniCustom)uniLoadEditor(i);
+ });
+ uniProgressText();
+}
+function uniResetDisplay(msg){
+ uniSmooth=null;uniActive=-1;uniInTuneSince=null;
+ $("#uniNote").textContent="—";$("#uniNote").classList.remove("dim");
+ $("#uniCents").textContent="";$("#uniGauge").classList.remove("inTune");
+ $("#uniNeedleG").style.transform="rotate(0deg)";
+ $("#uniTarget").textContent=uniCurrent().strings.length?
+   "play any string — I'll find it":"chromatic: play any note";
+ $("#uniHint").textContent=msg||"play one string, let it ring";
+ renderUniStrings();
+}
+function uniCelebrate(idx){
+ const strings=uniCurrent().strings;
+ if(uniDone.size>=strings.length){
+   ghostSay(pick(["ALL STRINGS IN TUNE. she's SINGING now 😭🔥",
+     "fully tuned!! go make something pretty, immediately",
+     "that guitar is legally a weapon now. play."]));
+   ghostSing(strings[strings.length-1][1]+12);
+ }else{
+   ghostSay(pick(["✓ "+strings[idx][0]+" locked. next string, you got this",
+     "in tune!! that string is behaving now",
+     "✓ perfect. "+uniDone.size+" down, "+(strings.length-uniDone.size)+" to go"]));
+ }
+}
+function uniShowPitch(freq){
+ const midiFloatRaw=69+12*Math.log2(freq/uniA4());
+ if(uniSmooth===null||Math.abs(midiFloatRaw-uniSmooth)>1.5)uniSmooth=midiFloatRaw;
+ else uniSmooth+= (midiFloatRaw-uniSmooth)*.35; // steady needle, no jitter
+ uniLastHeard=Date.now();
+ const strings=uniCurrent().strings;
+ let targetMidi,targetLabel,idx=-1;
+ if(strings.length){
+   idx=uniManual>=0?uniManual:uniNearestString(uniSmooth,strings);
+   targetMidi=strings[idx][1];
+   targetLabel="string "+strings[idx][0]+" · target "+nname(targetMidi);
+ }else{
+   targetMidi=Math.round(uniSmooth);
+   targetLabel="nearest note "+nname(targetMidi);
+ }
+ if(idx!==uniActive){uniActive=idx;uniInTuneSince=null;renderUniStrings();}
+ const cents=uniCents(uniSmooth,targetMidi),abs=Math.abs(cents);
+ const inTune=abs<=5,near=abs<=15;
+ $("#uniNote").textContent=nname(Math.round(uniSmooth));
+ $("#uniNote").classList.remove("dim");
+ $("#uniTarget").textContent=uniDisplay==="words"?
+   targetLabel+" — aim for "+spellNote(targetMidi):targetLabel;
+ $("#uniCents").textContent=uniDisplay==="words"?uniWordsFor(cents).main:
+   (cents>0?"+":"")+Math.round(cents)+" cents · "+freq.toFixed(1)+" Hz";
+ $("#uniNeedleG").style.transform="rotate("+(Math.max(-50,Math.min(50,cents))*.9)+"deg)";
+ $("#uniGauge").classList.toggle("inTune",inTune);
+ $("#uniHint").textContent=uniDisplay==="words"?uniWordsFor(cents).hint:
+   inTune?"✓ IN TUNE — hold it…":
+   near?(cents<0?"so close — tune UP a hair ↑":"so close — tune DOWN a hair ↓"):
+   cents<0?"flat — tune UP ↑":"sharp — tune DOWN ↓";
+ if(inTune&&idx>=0&&!uniDone.has(idx)){
+   if(uniInTuneSince===null)uniInTuneSince=Date.now();
+   else if(Date.now()-uniInTuneSince>650){
+     uniDone.add(idx);uniInTuneSince=null;renderUniStrings();uniCelebrate(idx);
+   }
+ }else if(!inTune)uniInTuneSince=null;
+}
+function stopUniMic(){
+ uniOn=false;cancelAnimationFrame(uniRAF);
+ if(uniStream)uniStream.getTracks().forEach(t=>t.stop());
+ uniStream=null;
+ $("#uniMic").textContent="🎤 Start Tuner";
+ uniResetDisplay("tuner off — tap Start when ready");
+}
+async function toggleUniMic(){
+ if(uniOn){stopUniMic();return;}
+ if(micOn)toggleMic(); // one mic at a time
+ audio();
+ try{
+   uniStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ }catch(e){
+   $("#uniHint").textContent="Mic blocked — allow microphone, use headphones.";
+   ghostSay("mic said no. check permissions, I believe in you");return;
+ }
+ const src=AC.createMediaStreamSource(uniStream);
+ const analyser=AC.createAnalyser();analyser.fftSize=4096;src.connect(analyser);
+ const buf=new Float32Array(analyser.fftSize);
+ if(!pitchDetector){
+   try{const mod=await import("https://esm.sh/pitchy@4");
+     pitchDetector=mod.PitchDetector.forFloat32Array(analyser.fftSize);
+   }catch(e){pitchDetector=null;}
+ }
+ uniOn=true;$("#uniMic").textContent="⏹ Stop Tuner";
+ uniResetDisplay("listening… play one string");
+ ghostSay("tuner ears ON. one string, let it ring 🎯");
+ const loop=()=>{
+   if(!uniOn)return;
+   analyser.getFloatTimeDomainData(buf);
+   let rms=0;for(let i=0;i<buf.length;i+=4)rms+=buf[i]*buf[i];
+   rms=Math.sqrt(rms/(buf.length/4));
+   let freq=-1,clarity=0;
+   if(rms>.008){
+     if(pitchDetector){[freq,clarity]=pitchDetector.findPitch(buf,AC.sampleRate);}
+     else{[freq,clarity]=autocorrPitch(buf,AC.sampleRate);}
+   }
+   if(freq>30&&freq<1600&&clarity>.8)uniShowPitch(freq);
+   else if(Date.now()-uniLastHeard>900&&uniSmooth!==null){
+     $("#uniNote").classList.add("dim");
+     $("#uniHint").textContent="play a string, let it ring…";
+     $("#uniGauge").classList.remove("inTune");
+   }
+   uniRAF=requestAnimationFrame(loop);
+ };
+ loop();
+}
+(function initUniTuner(){
+ // gauge ticks every 10 cents
+ let ticks="";
+ for(let c=-50;c<=50;c+=10){
+   const a=(c*.9-90)*Math.PI/180,r1=c===0?112:122,r2=134;
+   ticks+=`<line x1="${(160+r1*Math.cos(a)).toFixed(1)}" y1="${(170+r1*Math.sin(a)).toFixed(1)}" x2="${(160+r2*Math.cos(a)).toFixed(1)}" y2="${(170+r2*Math.sin(a)).toFixed(1)}" stroke="rgba(247,242,255,${c===0?.9:.4})" stroke-width="${c===0?3:2}"/>`;
+ }
+ $("#uniTicks").innerHTML=ticks;
+ $("#uniMic").onclick=toggleUniMic;
+ $("#uniWords").onclick=()=>{uniSetDisplay("words");ghostSay("words mode. plain and simple, I got you.");};
+ $("#uniNumbers").onclick=()=>{uniSetDisplay("numbers");ghostSay("numbers mode. Hz, cents, exact science.");};
+ uniSetDisplay(uniDisplay);
+ $("#tunerPreset").onchange=e=>{
+   if(e.target.value.startsWith("custom:")){uniLoadSaved(e.target.value.slice(7));return;}
+   uniPreset=e.target.value;uniCustom=null;uniSavedName=null;uniManual=-1;uniDone=new Set();
+   $("#uniEditor").classList.add("hidden");
+   $("#uniAuto").classList.add("sel");
+   uniResetDisplay("play one string, let it ring");
+   ghostSay(uniPreset+" — taste. tap a string to hear it first if you want.");
+ };
+ $("#a4Select").onchange=()=>{renderUniStrings();
+   ghostSay("A4 = "+uniA4()+" Hz. fancy.");};
+ $("#uniAuto").onclick=()=>{uniManual=-1;$("#uniAuto").classList.add("sel");
+   uniResetDisplay("auto-detect on — play any string");};
+ $("#uniPlayAll").onclick=()=>{
+   const strings=uniCurrent().strings;
+   if(!strings.length){uniRefTone(69);ghostSay("chromatic mode — that's your A4 reference.");return;}
+   strings.forEach((s,i)=>setTimeout(()=>{uniActive=i;renderUniStrings();uniRefTone(s[1]);},i*520));
+   ghostSay("hear them all? now match me string by string.");
+ };
+ renderUniStrings();
+})();
+
+/* ---------- Custom tuning builder: any string -> any note, saved by song ---------- */
+let uniEditIdx=0;
+const uniSavedList=()=>{try{return JSON.parse(localStorage.getItem("mfv-tunings")||"[]");}catch(e){return[];}};
+function uniRefreshSavedOptions(){
+ const list=uniSavedList(),grp=$("#uniSavedGroup");
+ grp.innerHTML=list.map(t=>`<option value="custom:${t.name.replace(/"/g,"&quot;")}">★ ${t.name}</option>`).join("");
+}
+function uniLoadEditor(i){
+ if(!uniCustom)return;
+ uniEditIdx=Math.max(0,Math.min(i,uniCustom.strings.length-1));
+ const s=uniCustom.strings[uniEditIdx];
+ $("#uniEditTitle").textContent="String "+s[0]+" → target "+nname(s[1]);
+ $("#uniNoteSel").value=String(s[1]%12);
+ $("#uniOctSel").value=String(Math.floor(s[1]/12)-1);
+}
+function uniApplyTarget(midi,hear=true){
+ if(!uniCustom)return;
+ midi=Math.max(24,Math.min(84,Math.round(midi)));
+ const s=uniCustom.strings[uniEditIdx];
+ s[1]=midi;s[0]=s[0].split(" · ")[0]+" · "+NAMES[midi%12];
+ uniDone.delete(uniEditIdx);uniManual=uniEditIdx;uniActive=uniEditIdx;
+ $("#uniAuto").classList.remove("sel");
+ renderUniStrings();uniLoadEditor(uniEditIdx);
+ $("#uniTarget").textContent="locked: string "+s[0]+" ("+nname(midi)+")";
+ $("#uniHint").textContent="tune that string to "+nname(midi)+" — needle guides you";
+ if(hear)uniRefTone(midi);
+}
+function uniStartCustom(){
+ const base=uniCurrent().strings.length?uniCurrent():TUNINGS["Guitar · Standard"];
+ uniCustom={name:"Custom",inst:base.inst==="chromatic"?"guitar":base.inst,
+   strings:base.strings.map(s=>[s[0],s[1]])};
+ uniSavedName=null;uniDone=new Set();uniManual=0;uniActive=0;
+ $("#uniEditor").classList.remove("hidden");
+ $("#uniDeleteSaved").classList.add("hidden");
+ $("#uniSaveName").value="";
+ renderUniStrings();uniLoadEditor(0);
+ $("#uniTarget").textContent="custom tuning — tap a string, set its note";
+ $("#uniHint").textContent="any string, any note. make it yours";
+ ghostSay("custom tuning mode ✏️ low E down to D for one song? say less.");
+}
+function uniLoadSaved(name){
+ const t=uniSavedList().find(x=>x.name===name);
+ if(!t)return;
+ uniCustom={name:t.name,inst:t.inst,strings:t.strings.map(s=>[s[0],s[1]])};
+ uniSavedName=name;uniDone=new Set();uniManual=-1;uniActive=-1;
+ $("#uniAuto").classList.add("sel");
+ $("#uniEditor").classList.remove("hidden");
+ $("#uniDeleteSaved").classList.remove("hidden");
+ $("#uniSaveName").value=name;
+ uniResetDisplay("play one string, let it ring");
+ uniLoadEditor(0);
+ ghostSay("★ "+name+" loaded. tune up, then play it like the song deserves.");
+}
+(function initUniCustom(){
+ $("#uniNoteSel").innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join("");
+ $("#uniOctSel").innerHTML=[1,2,3,4,5,6].map(o=>`<option value="${o}">octave ${o}</option>`).join("");
+ uniRefreshSavedOptions();
+ $("#uniCustomBtn").onclick=()=>{audio();uniStartCustom();};
+ const fromSelects=()=>uniApplyTarget((+$("#uniOctSel").value+1)*12+(+$("#uniNoteSel").value));
+ $("#uniNoteSel").onchange=fromSelects;
+ $("#uniOctSel").onchange=fromSelects;
+ $("#uniSemiDown").onclick=()=>{if(uniCustom)uniApplyTarget(uniCustom.strings[uniEditIdx][1]-1);};
+ $("#uniSemiUp").onclick=()=>{if(uniCustom)uniApplyTarget(uniCustom.strings[uniEditIdx][1]+1);};
+ $("#uniHearTarget").onclick=()=>{if(uniCustom)uniRefTone(uniCustom.strings[uniEditIdx][1]);};
+ const renumber=()=>uniCustom.strings.forEach((s,i)=>
+   s[0]=(uniCustom.strings.length-i)+" · "+NAMES[s[1]%12]);
+ $("#uniAddString").onclick=()=>{
+   if(!uniCustom||uniCustom.strings.length>=8)return;
+   const last=uniCustom.strings[uniCustom.strings.length-1];
+   uniCustom.strings.push(["x",Math.min(84,last[1]+5)]);renumber();
+   uniDone=new Set();renderUniStrings();uniLoadEditor(uniCustom.strings.length-1);
+   ghostSay("extra string?! okay extended range era");
+ };
+ $("#uniRemoveString").onclick=()=>{
+   if(!uniCustom||uniCustom.strings.length<=1)return;
+   uniCustom.strings.splice(uniEditIdx,1);renumber();
+   uniDone=new Set();uniManual=-1;uniActive=-1;
+   renderUniStrings();uniLoadEditor(0);
+ };
+ $("#uniSave").onclick=()=>{
+   if(!uniCustom)return;
+   const name=$("#uniSaveName").value.trim();
+   if(!name){ghostSay("name it first — song name, vibe name, anything");$("#uniSaveName").focus();return;}
+   const list=uniSavedList().filter(t=>t.name!==name);
+   list.push({name,inst:uniCustom.inst,strings:uniCustom.strings.map(s=>[s[0],s[1]])});
+   localStorage.setItem("mfv-tunings",JSON.stringify(list));
+   uniSavedName=name;uniCustom.name=name;uniRefreshSavedOptions();
+   $("#tunerPreset").value="custom:"+name;
+   $("#uniDeleteSaved").classList.remove("hidden");
+   ghostSay("★ saved: "+name+". it's in your tunings forever now.");
+ };
+ $("#uniDeleteSaved").onclick=()=>{
+   if(!uniSavedName)return;
+   localStorage.setItem("mfv-tunings",
+     JSON.stringify(uniSavedList().filter(t=>t.name!==uniSavedName)));
+   ghostSay("deleted ★ "+uniSavedName+". gone but not forgotten");
+   uniSavedName=null;uniRefreshSavedOptions();
+   $("#uniDeleteSaved").classList.add("hidden");
+   $("#tunerPreset").value=uniPreset;
+ };
+})();
