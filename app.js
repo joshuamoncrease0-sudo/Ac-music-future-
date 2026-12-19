@@ -1,0 +1,432 @@
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const mf=m=>440*Math.pow(2,(m-69)/12);
+const NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const nname=m=>NAMES[m%12]+(Math.floor(m/12)-1);
+
+/* ---------- Genres ---------- */
+const GENRES={
+ "Midwest Emo":{bpm:132,prog:["Em","C","G","D"],tone:"twinkle",bg:"#160b1e",acc:"#f472b6",acc2:"#22d3ee",scale:[64,66,67,69,71,72,74]},
+ "Soul/R&B · Steve Lacy":{bpm:84,prog:["Am7","Dm7","G7","Cmaj7"],tone:"warm",bg:"#1a0f14",acc:"#fb923c",acc2:"#facc15",scale:[69,72,74,76,79,81]},
+ "Rap / Trap":{bpm:72,prog:["Am","Am","F","E"],tone:"dark",bg:"#070712",acc:"#a78bfa",acc2:"#34d399",scale:[69,72,76,77,79]},
+ "Pop":{bpm:112,prog:["C","G","Am","F"],tone:"bright",bg:"#0d1226",acc:"#38bdf8",acc2:"#f472b6",scale:[60,62,64,67,69,72]},
+ "Shoegaze":{bpm:96,prog:["Em","G","D","A"],tone:"wash",bg:"#101018",acc:"#c4b5fd",acc2:"#f9a8d4",scale:[64,67,71,74,76]},
+ "Skater Pop-Punk":{bpm:168,prog:["G","D","Em","C"],tone:"crunch",bg:"#0a1408",acc:"#a3e635",acc2:"#facc15",scale:[67,69,71,74,76,79]}
+};
+let genreName="Midwest Emo", G=GENRES[genreName];
+
+/* ---------- Audio core ---------- */
+let AC=null,master,verb,verbGain,delaySend;
+function audio(){
+ if(AC){if(AC.state==="suspended")AC.resume();return AC;}
+ AC=new (window.AudioContext||window.webkitAudioContext)();
+ master=AC.createGain();master.gain.value=.9;
+ const comp=AC.createDynamicsCompressor();
+ master.connect(comp);comp.connect(AC.destination);
+ // generated impulse reverb
+ verb=AC.createConvolver();
+ const len=AC.sampleRate*2.2,buf=AC.createBuffer(2,len,AC.sampleRate);
+ for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}
+ verb.buffer=buf;verbGain=AC.createGain();verbGain.gain.value=.35;
+ verb.connect(verbGain);verbGain.connect(master);
+ delaySend=AC.createDelay(1);delaySend.delayTime.value=.28;
+ const fb=AC.createGain();fb.gain.value=.32;const dw=AC.createGain();dw.gain.value=.18;
+ delaySend.connect(fb);fb.connect(delaySend);delaySend.connect(dw);dw.connect(master);
+ return AC;
+}
+function out(node,wet){node.connect(master);if(wet>0){const g=AC.createGain();g.gain.value=wet;node.connect(g);g.connect(verb);}}
+
+/* Karplus-Strong plucked string */
+function pluck(midi,vel=0.8,opts={}){
+ audio();const t=AC.currentTime,f=mf(midi);
+ const dur=opts.palm?0.35:2.4, sr=AC.sampleRate, N=Math.round(sr/f);
+ const buf=AC.createBuffer(1,sr*dur,sr), d=buf.getChannelData(0);
+ const ring=new Float32Array(N);
+ for(let i=0;i<N;i++)ring[i]=Math.random()*2-1;
+ const damp=opts.palm?0.90:(G.tone==="wash"?0.998:0.996);
+ let idx=0;
+ for(let i=0;i<d.length;i++){
+   const cur=ring[idx], nxt=ring[(idx+1)%N];
+   const v=damp*0.5*(cur+nxt); ring[idx]=v; d[i]=cur; idx=(idx+1)%N;
+ }
+ const src=AC.createBufferSource();src.buffer=buf;
+ const g=AC.createGain();g.gain.value=vel*(opts.bass?0.95:0.6);
+ const flt=AC.createBiquadFilter();flt.type="lowpass";
+ flt.frequency.value=opts.bass?900:(G.tone==="warm"?2600:G.tone==="dark"?1800:5200);
+ src.connect(flt);flt.connect(g);
+ if(G.tone==="crunch"||opts.slap){
+   const ws=AC.createWaveShaper();const curve=new Float32Array(256);
+   for(let i=0;i<256;i++){const x=i/128-1;curve[i]=Math.tanh(3*x);}
+   ws.curve=curve;g.disconnect();flt.connect(ws);ws.connect(g);
+ }
+ out(g,opts.bass?0.08:0.3);
+ if(G.tone==="twinkle"||G.tone==="wash"){const s=AC.createGain();s.gain.value=.25;g.connect(s);s.connect(delaySend);}
+ src.start(t);
+ recordNote({type:opts.bass?"bass":"guitar",midi,vel});
+ ghostReact(midi);
+}
+function pianoNote(midi,vel=0.8){
+ audio();const t=AC.currentTime,f=mf(midi);
+ const g=AC.createGain();g.gain.setValueAtTime(0,t);
+ g.gain.linearRampToValueAtTime(vel*.5,t+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,t+2.6);
+ const flt=AC.createBiquadFilter();flt.type="lowpass";flt.frequency.value=G.tone==="warm"?2200:4200;
+ [1,2,3,4].forEach((h,i)=>{
+   const o=AC.createOscillator();o.type=i?"sine":"triangle";o.frequency.value=f*h;
+   const og=AC.createGain();og.gain.value=[1,.45,.18,.07][i];
+   o.connect(og);og.connect(flt);o.start(t);o.stop(t+2.7);
+ });
+ flt.connect(g);out(g,.35);
+ recordNote({type:"piano",midi,vel});ghostReact(midi);
+}
+function drum(kind,vel=.9){
+ audio();const t=AC.currentTime;
+ if(kind==="kick"||kind==="808"){
+   const o=AC.createOscillator(),g=AC.createGain();
+   o.frequency.setValueAtTime(kind==="808"?90:150,t);
+   o.frequency.exponentialRampToValueAtTime(kind==="808"?38:45,t+(kind==="808"?.7:.18));
+   g.gain.setValueAtTime(vel,t);g.gain.exponentialRampToValueAtTime(.001,t+(kind==="808"?.8:.25));
+   o.connect(g);out(g,0);o.start(t);o.stop(t+.85);
+ }else{
+   const len=AC.sampleRate*(kind==="hat"?.05:.18),buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+   for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+   const s=AC.createBufferSource();s.buffer=buf;
+   const f=AC.createBiquadFilter();f.type=kind==="hat"?"highpass":"bandpass";f.frequency.value=kind==="hat"?8000:1900;
+   const g=AC.createGain();g.gain.value=vel*(kind==="hat"?.35:.7);
+   s.connect(f);f.connect(g);out(g,kind==="snare"?.25:0);s.start(t);
+ }
+}
+
+/* ---------- Chords ---------- */
+// string order low->high E A D G B e ; -1 = muted
+const CHORDS={
+ "Em":{f:[0,2,2,0,0,0],root:40},"E":{f:[0,2,2,1,0,0],root:40},
+ "G":{f:[3,2,0,0,0,3],root:43},"Am":{f:[-1,0,2,2,1,0],root:45},
+ "C":{f:[-1,3,2,0,1,0],root:48},"D":{f:[-1,-1,0,2,3,2],root:50},
+ "A":{f:[-1,0,2,2,2,0],root:45},"F":{f:[1,3,3,2,1,1],root:41},
+ "Am7":{f:[-1,0,2,0,1,0],root:45},"Dm7":{f:[-1,-1,0,2,1,1],root:50},
+ "G7":{f:[3,2,0,0,0,1],root:43},"Cmaj7":{f:[-1,3,2,0,0,0],root:48}
+};
+const OPEN=[40,45,50,55,59,64], SNAMES=["E","A","D","G","B","e"];
+let fingers={}; // stringIdx -> fret
+let palmMute=false, slap=false;
+
+function currentFrets(){
+ const arr=[0,0,0,0,0,0];
+ for(const s in fingers)arr[s]=fingers[s];
+ return arr;
+}
+function detectChord(){
+ const arr=currentFrets();
+ for(const name in CHORDS){
+   const f=CHORDS[name].f;let ok=true;
+   for(let s=0;s<6;s++){const want=f[s]<0?0:f[s];if(arr[s]!==want){ok=false;break;}}
+   if(ok)return name;
+ }
+ const held=Object.keys(fingers).length;
+ return held?held+" finger"+(held>1?"s":"")+" — strum it":"Open strings";
+}
+function renderFretboard(el,strings,frets,onTap,heldMap){
+ el.innerHTML="";
+ // display high string on top like looking down at guitar
+ for(let si=strings.length-1;si>=0;si--){
+   const row=document.createElement("div");row.className="string";
+   row.innerHTML=`<span class="sname">${SNAMES[si]||""}</span>`;
+   for(let fr=0;fr<=frets;fr++){
+     const cell=document.createElement("div");
+     cell.className="fret"+(fr===0?" open":"");
+     cell.dataset.string=si;cell.dataset.fret=fr;
+     if(heldMap&&heldMap[si]===fr&&fr>0)cell.innerHTML=`<span class="dot">${Object.keys(heldMap).indexOf(String(si))+1}</span>`;
+     cell.addEventListener("pointerdown",e=>{e.preventDefault();onTap(si,fr,cell);});
+     row.appendChild(cell);
+   }
+   el.appendChild(row);
+ }
+}
+function drawGuitar(){
+ renderFretboard($("#fretboard"),OPEN,5,(si,fr)=>{
+   audio();
+   if(fr===0){delete fingers[si];}
+   else if(fingers[si]===fr){delete fingers[si];}
+   else fingers[si]=fr;
+   $("#chordName").textContent=detectChord();
+   drawGuitar();
+ },fingers);
+}
+function strum(dir=1,vel=.85){
+ audio();const arr=currentFrets();
+ const order=dir>0?[0,1,2,3,4,5]:[5,4,3,2,1,0];
+ order.forEach((si,i)=>{
+   setTimeout(()=>pluck(OPEN[si]+arr[si],vel*(0.85+Math.random()*.3),{palm:palmMute}),i*26);
+ });
+ ghostSay(pick(["okayyy that strum had FEELINGS","pretty. do it again but meaner","see? your hands already know"]));
+}
+/* strum zone: swipe crosses strings */
+(function(){
+ const z=$("#strumZone");let lastY=null,lastT=0,crossed=new Set();
+ z.addEventListener("pointerdown",e=>{audio();z.setPointerCapture(e.pointerId);lastY=e.clientY;lastT=performance.now();crossed.clear();});
+ z.addEventListener("pointermove",e=>{
+   if(lastY===null)return;
+   const rect=z.getBoundingClientRect();
+   const frac=(e.clientY-rect.top)/rect.height; // 0 top .. 1 bottom
+   const si=Math.max(0,Math.min(5,Math.floor(frac*6))); // top=low E? swipe down = downstrum low->high
+   const now=performance.now(),speed=Math.abs(e.clientY-lastY)/Math.max(1,now-lastT);
+   if(!crossed.has(si)){
+     crossed.add(si);
+     const arr=currentFrets();
+     pluck(OPEN[si]+arr[si],Math.min(1,.45+speed*.9),{palm:palmMute});
+   }
+   lastY=e.clientY;lastT=now;
+ });
+ const end=()=>{lastY=null;};
+ z.addEventListener("pointerup",end);z.addEventListener("pointercancel",end);
+})();
+
+/* ---------- Piano ---------- */
+(function(){
+ const p=$("#piano");const start=48,end=72; // C3..C5 two octaves
+ const whites=[];for(let m=start;m<=end;m++)if(![1,3,6,8,10].includes(m%12))whites.push(m);
+ whites.forEach(m=>{
+   const k=document.createElement("div");k.className="wkey";k.dataset.midi=m;p.appendChild(k);
+ });
+ let wi=0;
+ for(let m=start;m<=end;m++){
+   if([1,3,6,8,10].includes(m%12)){
+     const k=document.createElement("div");k.className="bkey";k.dataset.midi=m;
+     k.style.left=(wi/whites.length*100)+"%";p.appendChild(k);
+   }else wi++;
+ }
+ p.addEventListener("pointerdown",e=>{
+   const k=e.target.closest("[data-midi]");if(!k)return;
+   e.preventDefault();pianoNote(+k.dataset.midi,.9);
+   k.classList.add("on");setTimeout(()=>k.classList.remove("on"),220);
+ });
+})();
+function pianoChord(name){
+ const c=CHORDS[name];if(!c)return;
+ const root=c.root+12;const minor=/m(?!aj)/.test(name);
+ const notes=[root,root+(minor?3:4),root+7,root+12];
+ notes.forEach((m,i)=>setTimeout(()=>pianoNote(m,.75),i*90));
+ setTimeout(()=>notes.slice().reverse().forEach((m,i)=>setTimeout(()=>pianoNote(m,.55),i*110)),520);
+ ghostSay("that progression though?? instant song.");
+}
+
+/* ---------- Bass ---------- */
+const BOPEN=[28,33,38,43];
+function drawBass(){
+ const el=$("#bassboard");el.innerHTML="";
+ for(let si=3;si>=0;si--){
+   const row=document.createElement("div");row.className="string";
+   row.innerHTML=`<span class="sname">${["E","A","D","G"][si]}</span>`;
+   for(let fr=0;fr<=7;fr++){
+     const cell=document.createElement("div");cell.className="fret"+(fr===0?" open":"");
+     cell.addEventListener("pointerdown",e=>{e.preventDefault();pluck(BOPEN[si]+fr,.95,{bass:true,slap});});
+     row.appendChild(cell);
+   }
+   el.appendChild(row);
+ }
+}
+
+/* ---------- Voices ---------- */
+const VSTYLES=["Pop","Rock","Scream","Rap","Choir","Soul"];
+let vStyle="Soul";
+function voiceNote(midi){
+ audio();const t=AC.currentTime;
+ const semis=+$("#vPitch").value+12*(+$("#vOct").value);
+ const f=mf(midi+semis), wet=+$("#vVerb").value/100;
+ const g=AC.createGain();g.gain.setValueAtTime(0,t);
+ g.gain.linearRampToValueAtTime(.5,t+.05);
+ g.gain.setValueAtTime(.5,t+.45);g.gain.exponentialRampToValueAtTime(.0001,t+.9);
+ const flt=AC.createBiquadFilter();flt.type="bandpass";flt.Q.value=1.1;
+ let dest=g;
+ if(vStyle==="Scream"||vStyle==="Rock"){
+   const ws=AC.createWaveShaper();const c=new Float32Array(256);
+   for(let i=0;i<256;i++){const x=i/128-1;c[i]=Math.tanh((vStyle==="Scream"?6:3)*x);}
+   ws.curve=c;g.connect(ws);dest=ws;
+   if(vStyle==="Scream"){ // noise breath
+     const len=AC.sampleRate*.5,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+     for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+     const s=AC.createBufferSource();s.buffer=buf;const ng=AC.createGain();ng.gain.value=.22;
+     s.connect(ng);ng.connect(dest);s.start(t);
+   }
+ }
+ if(vStyle==="Rap"){const sub=AC.createOscillator();sub.type="sine";sub.frequency.value=f/2;
+   const sg=AC.createGain();sg.gain.value=.6;sub.connect(sg);sg.connect(g);sub.start(t);sub.stop(t+.6);}
+ const mk=(freq,type,amp,glide)=>{
+   const o=AC.createOscillator();o.type=type;
+   if(glide){o.frequency.setValueAtTime(freq*.94,t);o.frequency.exponentialRampToValueAtTime(freq,t+.16);}
+   else o.frequency.value=freq;
+   const og=AC.createGain();og.gain.value=amp;o.connect(og);og.connect(flt);
+   o.start(t);o.stop(t+1);
+ };
+ flt.frequency.value=vStyle==="Choir"?900:vStyle==="Rap"?700:1200;
+ flt.connect(g);
+ if(vStyle==="Choir"){mk(f,"sine",.8);mk(f*Math.pow(2,4/12),"sine",.55);mk(f*Math.pow(2,7/12),"sine",.55);mk(f*2,"sine",.3);}
+ else if(vStyle==="Soul"){mk(f,"sine",.9,true);mk(f*2,"sine",.25,true);}
+ else if(vStyle==="Pop"){mk(f,"triangle",.9);mk(f*2,"sine",.4);}
+ else mk(f,"sawtooth",.7);
+ out(dest,wet);
+ recordNote({type:"voice",midi,vel:.8});
+ ghostHarmonize(midi);
+}
+
+/* ---------- Ghost companion ---------- */
+let ghostMuted=false,lastGhost=0,noteCount=0;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function ghostSay(txt){
+ if(ghostMuted)return;
+ $("#ghostBubble").textContent=txt;
+}
+function ghostReact(midi){
+ noteCount++;
+ if(ghostMuted)return;
+ // taps in occasionally with a harmony, never mirrors
+ if(noteCount%7===0)ghostHarmonize(midi);
+ else if(noteCount%11===0)ghostSay(pick([
+   "that note? chef's kiss, no notes. well. one note.",
+   "you're not practicing, you're becoming dangerous",
+   "okay main character energy",
+   "if you mess up just call it jazz. works every time",
+   "pretty!! now do it like you meant it"]));
+}
+function ghostHarmonize(midi){
+ if(ghostMuted)return;
+ const now=Date.now();if(now-lastGhost<900)return;lastGhost=now;
+ const harm=midi+pick([4,7,9,12]);
+ setTimeout(()=>{ // soft sine harmony, clearly her voice
+   audio();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+   o.type="sine";o.frequency.value=mf(harm);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.06);
+   g.gain.exponentialRampToValueAtTime(.0001,t+1.1);
+   o.connect(g);out(g,.6);o.start(t);o.stop(t+1.2);
+ },180);
+ if(Math.random()<.35)ghostSay(pick(["harmonizing, not copying. there's a difference 😌","tapped in. you're welcome","ghost note activated 👻"]));
+}
+$("#ghostMute").onclick=e=>{ghostMuted=!ghostMuted;e.target.textContent=ghostMuted?"Unmute her":"Mute her";
+ $("#ghostBubble").textContent=ghostMuted?"fine. silent era.":"SHE'S BACK.";};
+$("#ghostHide").onclick=()=>{$("#ghost").classList.add("hidden");$("#ghostShow").classList.remove("hidden");};
+$("#ghostShow").onclick=()=>{$("#ghost").classList.remove("hidden");$("#ghostShow").classList.add("hidden");};
+
+/* ---------- Jam mode ---------- */
+let jamOn=false,jamTimer=null,jamBar=0;
+function jamStep(){
+ const beat=60/G.bpm, bar=beat*4;
+ const chordName=G.prog[jamBar%G.prog.length];
+ const next=G.prog[(jamBar+1)%G.prog.length];
+ $("#jamChord").textContent=chordName;
+ $("#jamNext").textContent="ghost next → "+next;
+ $$("#jamBars span").forEach((s,i)=>s.classList.toggle("on",i===jamBar%4));
+ const c=CHORDS[chordName];
+ if(c){ // backing: root bass + soft chord strum
+   pluck(c.root-12,.8,{bass:true});
+   c.f.forEach((fr,si)=>{if(fr>=0)setTimeout(()=>pluck(OPEN[si]+fr,.32,{palm:false}),beat*1000);});
+ }
+ // drums per genre feel
+ const trap=genreName.includes("Rap"), punk=genreName.includes("Punk");
+ for(let b=0;b<4;b++){
+   setTimeout(()=>drum(trap&&b===0?"808":"kick",.8),b*beat*1000);
+   if(b===1||b===3)setTimeout(()=>drum("snare",.7),b*beat*1000);
+   for(let h=0;h<(punk?2:2);h++)setTimeout(()=>drum("hat",.5),(b+h*.5)*beat*1000);
+   if(trap)setTimeout(()=>drum("hat",.4),(b+.75)*beat*1000);
+ }
+ jamBar++;
+ jamTimer=setTimeout(jamStep,bar*1000);
+}
+$("#jamToggle").onclick=e=>{
+ audio();jamOn=!jamOn;
+ e.target.textContent=jamOn?"⏸ Stop Jam":"▶ Start Jam";
+ if(jamOn){jamBar=0;jamStep();ghostSay("groove locked. play over it, I'll guide the chords.");}
+ else{clearTimeout(jamTimer);$("#jamChord").textContent="—";}
+};
+$("#jamBars").innerHTML="<span></span><span></span><span></span><span></span>";
+
+/* ---------- Demo recorder ---------- */
+let recording=false,recStart=0,recNotes=[];
+function recordNote(n){
+ if(!recording)return;
+ recNotes.push({...n,t:performance.now()-recStart});
+ $("#demoInfo").textContent=recNotes.length+" notes recorded…";
+}
+$("#recBtn").onclick=e=>{
+ audio();recording=!recording;
+ e.target.textContent=recording?"⏹ Stop":"● Record";
+ if(recording){recNotes=[];recStart=performance.now();$("#demoInfo").textContent="Recording — go play something.";}
+ else $("#demoInfo").textContent=recNotes.length+" notes. Play it back or save it.";
+};
+function playNotes(notes){
+ audio();
+ notes.forEach(n=>setTimeout(()=>{
+   if(n.type==="piano")pianoNote(n.midi,n.vel);
+   else if(n.type==="voice")voiceNote(n.midi);
+   else pluck(n.midi,n.vel,{bass:n.type==="bass"});
+ },n.t));
+}
+$("#playBtn").onclick=()=>{if(recNotes.length)playNotes(recNotes);else $("#demoInfo").textContent="Record something first.";};
+function loadDemos(){
+ const list=JSON.parse(localStorage.getItem("mfv-demos")||"[]");
+ $("#demoList").innerHTML=list.map((d,i)=>`<li>${d.name} (${d.notes.length} notes, ${d.genre}) <button data-demo="${i}">▶</button></li>`).join("")||"<li>No saved demos yet.</li>";
+ $$("#demoList button").forEach(b=>b.onclick=()=>playNotes(list[+b.dataset.demo].notes));
+}
+$("#saveBtn").onclick=()=>{
+ if(!recNotes.length){$("#demoInfo").textContent="Nothing to save yet.";return;}
+ const list=JSON.parse(localStorage.getItem("mfv-demos")||"[]");
+ list.push({name:"Demo "+(list.length+1),genre:genreName,notes:recNotes,at:Date.now()});
+ localStorage.setItem("mfv-demos",JSON.stringify(list));
+ $("#demoInfo").textContent="Saved on this phone ✓";loadDemos();
+ ghostSay("a demo!! future you is gonna love this");
+};
+
+/* ---------- UI wiring ---------- */
+function applyGenre(name){
+ genreName=name;G=GENRES[name];
+ document.documentElement.style.setProperty("--bg",G.bg);
+ document.documentElement.style.setProperty("--acc",G.acc);
+ document.documentElement.style.setProperty("--acc2",G.acc2);
+ $("#chordLocks").innerHTML=G.prog.concat(["Em","G","Am","C"]).filter((v,i,a)=>a.indexOf(v)===i)
+   .map(c=>`<button class="chip" data-chord="${c}">${c}</button>`).join("");
+ $$("#chordLocks button").forEach(b=>b.onclick=()=>{
+   audio();fingers={};
+   CHORDS[b.dataset.chord].f.forEach((fr,si)=>{if(fr>0)fingers[si]=fr;});
+   $("#chordName").textContent=b.dataset.chord+" — now strum ↓";
+   drawGuitar();strum(1,.7);
+ });
+ $("#pianoChords").innerHTML=G.prog.map(c=>`<button class="chip" data-pc="${c}">${c}</button>`).join("");
+ $$("#pianoChords button").forEach(b=>b.onclick=()=>pianoChord(b.dataset.pc));
+ if(jamOn){/* next bar picks up new genre */}
+ ghostSay(pick([name+" era. I dressed for this.",name+"?? taste.","new genre, new personality. mine too."]));
+}
+$("#genre").innerHTML=Object.keys(GENRES).map(g=>`<option>${g}</option>`).join("");
+$("#genre").onchange=e=>{audio();applyGenre(e.target.value);};
+$$("#instRow button").forEach(b=>b.onclick=()=>{
+ $$("#instRow button").forEach(x=>x.classList.toggle("sel",x===b));
+ ["guitar","piano","bass","voice"].forEach(i=>$("#view-"+i).classList.toggle("hidden",i!==b.dataset.inst));
+});
+$$("nav button").forEach(b=>b.onclick=()=>{
+ $$("nav button").forEach(x=>x.classList.toggle("sel",x===b));
+ $$(".tab").forEach(t=>t.classList.toggle("active",t.id==="tab-"+b.dataset.tab));
+ window.scrollTo(0,0);
+});
+$("#palm").onclick=e=>{palmMute=!palmMute;e.target.textContent="Palm mute: "+(palmMute?"on":"off");e.target.classList.toggle("sel",palmMute);};
+$("#slap").onclick=e=>{slap=!slap;e.target.textContent="Slap: "+(slap?"on":"off");e.target.classList.toggle("sel",slap);};
+$("#clearFingers").onclick=()=>{fingers={};$("#chordName").textContent="Open strings";drawGuitar();};
+$("#arp").onclick=()=>{audio();const arr=currentFrets();
+ [0,1,2,3,4,5,4,3].forEach((si,i)=>setTimeout(()=>pluck(OPEN[si]+arr[si],.75,{palm:palmMute}),i*170));};
+$("#voiceStyles").innerHTML=VSTYLES.map(s=>`<button class="chip${s===vStyle?" sel":""}" data-vs="${s}">${s}</button>`).join("");
+$$("#voiceStyles button").forEach(b=>b.onclick=()=>{
+ vStyle=b.dataset.vs;
+ $$("#voiceStyles button").forEach(x=>x.classList.toggle("sel",x===b));
+ voiceNote(69);
+});
+$("#voicePads").innerHTML=[60,62,64,67,69,72,74,76].map(m=>`<button class="pad" data-vm="${m}">${nname(m)}</button>`).join("");
+$$("#voicePads button").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();voiceNote(+b.dataset.vm);}));
+$("#unlock").onclick=()=>{
+ audio();AC.resume();
+ $("#status").textContent="Audio ON ✓ guitar → piano → drums → voice";
+ strum(1,.8);
+ setTimeout(()=>pianoNote(64,.9),650);
+ setTimeout(()=>{drum("kick");drum("hat");},1200);
+ setTimeout(()=>drum("snare"),1450);
+ setTimeout(()=>voiceNote(69),1750);
+ ghostSay("HEAR THAT? we're so back.");
+};
+drawGuitar();drawBass();applyGenre(genreName);loadDemos();

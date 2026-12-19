@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Music Future Vision</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+ <div class="logo">🎸 Music Future Vision</div>
+ <select id="genre" aria-label="Genre"></select>
+ <button id="unlock">🔊 Sound ON + Test</button>
+</header>
+<div id="status">Tap Sound ON first (iPhone). Silent switch off, volume up.</div>
+
+<main>
+<section id="tab-play" class="tab active">
+ <div class="row" id="instRow">
+  <button data-inst="guitar" class="chip sel">Guitar</button>
+  <button data-inst="piano" class="chip">Piano</button>
+  <button data-inst="bass" class="chip">Bass</button>
+  <button data-inst="voice" class="chip">Voice</button>
+ </div>
+
+ <div id="view-guitar" class="view">
+  <div class="hint">Hold fingers on frets with one hand (2 fingers = Em, 3 = G), swipe the STRUM zone with the other. Or tap a chord lock, then strum.</div>
+  <div class="row" id="chordLocks"></div>
+  <div id="chordName">Open strings</div>
+  <div id="fretboard"></div>
+  <div id="strumZone">↕ SWIPE TO STRUM ↕</div>
+  <div class="row">
+   <button id="palm" class="chip">Palm mute: off</button>
+   <button id="clearFingers" class="chip">Clear fingers</button>
+   <button id="arp" class="chip">Fingerpick</button>
+  </div>
+ </div>
+
+ <div id="view-piano" class="view hidden">
+  <div class="hint">Two octaves. Multi-touch — play chords with one hand. Chord pads add accompaniment.</div>
+  <div class="row" id="pianoChords"></div>
+  <div id="piano"></div>
+ </div>
+
+ <div id="view-bass" class="view hidden">
+  <div class="hint">Tap frets to play basslines.</div>
+  <div id="bassboard"></div>
+  <div class="row"><button id="slap" class="chip">Slap: off</button></div>
+ </div>
+
+ <div id="view-voice" class="view hidden">
+  <div class="hint">Tap a style, then tap notes. Ghost harmonizes — she doesn't copy you.</div>
+  <div class="row" id="voiceStyles"></div>
+  <label>Pitch <input type="range" id="vPitch" min="-12" max="12" value="0"></label>
+  <label>Octave <input type="range" id="vOct" min="-1" max="1" step="1" value="0"></label>
+  <label>Reverb <input type="range" id="vVerb" min="0" max="100" value="40"></label>
+  <div class="row" id="voicePads"></div>
+ </div>
+</section>
+
+<section id="tab-jam" class="tab">
+ <h2>Jam Mode</h2>
+ <p class="hint">Backing groove in your genre. Ghost chords show where the song wants to go next — play along on any tab.</p>
+ <div id="jamChord">—</div><div id="jamNext">next: —</div>
+ <div class="row"><button id="jamToggle" class="big">▶ Start Jam</button></div>
+ <div id="jamBars"></div>
+</section>
+
+<section id="tab-demo" class="tab">
+ <h2>Demo Recorder</h2>
+ <p class="hint">Record what you play (any instrument), play it back, save it on this phone.</p>
+ <div class="row">
+  <button id="recBtn" class="big">● Record</button>
+  <button id="playBtn" class="big">▶ Play</button>
+  <button id="saveBtn" class="big">💾 Save</button>
+ </div>
+ <div id="demoInfo">No notes yet.</div>
+ <ul id="demoList"></ul>
+</section>
+</main>
+
+<div id="ghost">
+ <div id="ghostBubble">yo. tap Sound ON, then strum something pretty.</div>
+ <svg viewBox="0 0 120 200" width="84" height="140" aria-label="Ghost companion">
+  <defs><linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9a8d4"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+  <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+  <ellipse cx="60" cy="192" rx="30" ry="6" fill="rgba(0,0,0,.35)"/>
+  <path d="M28 38 Q20 110 34 140 L46 96 L48 40Z" fill="url(#hair)"/>
+  <path d="M92 38 Q100 110 86 140 L74 96 L72 40Z" fill="url(#hair)"/>
+  <circle cx="60" cy="42" r="26" fill="#ffe4e6"/>
+  <path d="M34 40 Q36 12 60 12 Q84 12 86 40 Q74 26 60 28 Q46 26 34 40Z" fill="url(#hair)"/>
+  <circle cx="50" cy="44" r="3.4" fill="#111"/><circle cx="70" cy="44" r="3.4" fill="#111"/>
+  <circle cx="51.2" cy="42.8" r="1.1" fill="#fff"/><circle cx="71.2" cy="42.8" r="1.1" fill="#fff"/>
+  <ellipse cx="43" cy="52" rx="5" ry="3" fill="#fda4af" opacity=".8"/><ellipse cx="77" cy="52" rx="5" ry="3" fill="#fda4af" opacity=".8"/>
+  <path id="ghostMouth" d="M54 55 Q60 60 66 55" stroke="#be185d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M44 72 L76 72 L86 132 L34 132Z" fill="url(#dress)"/>
+  <path d="M44 78 L24 108" stroke="#ffe4e6" stroke-width="9" stroke-linecap="round"/>
+  <path d="M76 78 L96 104" stroke="#ffe4e6" stroke-width="9" stroke-linecap="round"/>
+  <g transform="rotate(-24 60 118)"><ellipse cx="48" cy="124" rx="20" ry="15" fill="#b45309"/><ellipse cx="48" cy="124" rx="8" ry="6" fill="#451a03"/><rect x="62" y="118" width="44" height="7" rx="3" fill="#78350f"/></g>
+  <path d="M50 132 L46 176" stroke="#ffe4e6" stroke-width="10" stroke-linecap="round"/>
+  <path d="M70 132 L74 176" stroke="#ffe4e6" stroke-width="10" stroke-linecap="round"/>
+  <ellipse cx="44" cy="180" rx="9" ry="5" fill="#111"/><ellipse cx="76" cy="180" rx="9" ry="5" fill="#111"/>
+ </svg>
+ <div class="row"><button id="ghostMute" class="chip small">Mute her</button><button id="ghostHide" class="chip small">Hide</button></div>
+</div>
+<button id="ghostShow" class="hidden">👻 Ghost</button>
+
+<nav>
+ <button data-tab="play" class="sel">🎸 Play</button>
+ <button data-tab="jam">🎧 Jam</button>
+ <button data-tab="demo">🎬 Demo</button>
+</nav>
+<script src="app.js"></script>
+</body></html>
