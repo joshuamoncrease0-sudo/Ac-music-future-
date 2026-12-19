@@ -246,6 +246,136 @@ function drawBass(){
  }
 }
 
+/* ---------- Visual singing anatomy (learning) ----------
+   Stylized teaching diagram, not a medical model: mouth shape,
+   vocal-cord vibration, breath/airflow, and a pitch line.
+   Driven by voice pads, live mic, and Ghost's harmony. */
+const ANAT_TIPS={
+ Pop:"Bright + forward: smile shape, lips spread, sound in the mask of the face.",
+ Rock:"Open throat, jaw dropped, grit comes from breath pressure — not squeezing.",
+ Scream:"WIDEST mouth, low jaw, huge airflow. Real screaming = trained technique, stop if it hurts.",
+ Rap:"Rhythmic pulses: short breath bursts, mouth percussive, pitch stays in a pocket.",
+ Choir:"Soft round 'oo/oh', tall space inside, gentle breath, cords barely touch.",
+ Soul:"Relaxed jaw, warm open vowel, let the note glide and bloom with vibrato.",
+ Mic:"That's YOU: watch your mouth shape + breath. Steady breath = steady pitch line."};
+const ANAT_VOWEL={Pop:"ee → eh",Rock:"ah",Scream:"AHHH",Rap:"uh · uh · uh",Choir:"oo / oh",Soul:"oh → ah",Mic:"your vowel"};
+let anat={open:0,target:0,wide:.5,cord:0,breath:0,style:"Soul",midi:69,history:[],raf:null,until:0};
+function anatomySVG(){return `
+<div style="display:flex;justify-content:space-between;align-items:baseline">
+ <span class="anatTitle">👄 See the sound</span><span class="anatNote">—</span></div>
+<svg viewBox="0 0 340 190" role="img" aria-label="Singing anatomy diagram">
+ <defs><linearGradient id="skinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe4e6"/><stop offset="1" stop-color="#fda4af"/></linearGradient>
+ <linearGradient id="throatG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f1d1d"/><stop offset="1" stop-color="#450a0a"/></linearGradient></defs>
+ <!-- head profile -->
+ <path d="M78 12 Q132 12 138 62 L146 92 Q147 100 138 101 L132 102 Q138 112 130 118 Q136 132 122 140 Q96 156 74 142 Q52 128 54 84 Q55 30 78 12Z" fill="url(#skinG)" opacity=".95"/>
+ <circle cx="112" cy="58" r="4" fill="#1f2937"/>
+ <path d="M58 30 Q54 90 66 128" stroke="#a855f7" stroke-width="13" fill="none" stroke-linecap="round" opacity=".85"/>
+ <!-- mouth cavity + tongue + lips -->
+ <ellipse class="mouthHole" cx="126" cy="108" rx="7" ry="2" fill="#881337"/>
+ <path class="tongue" d="M104 122 Q118 114 130 120 Q118 128 104 122Z" fill="#f472b6"/>
+ <path class="lipTop" d="M116 102 Q128 98 140 103" stroke="#be185d" stroke-width="4" fill="none" stroke-linecap="round"/>
+ <path class="jaw" d="M96 140 Q118 150 132 132" stroke="#e11d48" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
+ <!-- airway: mouth -> throat -> lungs -->
+ <path d="M112 116 Q104 140 106 158" stroke="#22d3ee" stroke-width="7" fill="none" opacity=".35" stroke-linecap="round"/>
+ <circle class="airDot" cx="128" cy="108" r="3" fill="#22d3ee" opacity="0"/>
+ <circle class="airDot" cx="142" cy="104" r="2.4" fill="#22d3ee" opacity="0"/>
+ <circle class="airDot" cx="156" cy="100" r="1.8" fill="#22d3ee" opacity="0"/>
+ <!-- throat / larynx cross-section -->
+ <g transform="translate(196,18)">
+  <text x="42" y="0" text-anchor="middle" fill="#f7f2ff" font-size="11" font-weight="800" letter-spacing="2">THROAT</text>
+  <path d="M18 8 L66 8 L58 74 L58 128 L26 128 L26 74Z" fill="url(#throatG)" opacity=".92"/>
+  <path d="M26 74 Q42 62 58 74" stroke="#fda4af" stroke-width="3" fill="none" opacity=".6"/>
+  <path class="cordL" d="M26 82 L42 88 L26 96Z" fill="#fbcfe8"/>
+  <path class="cordR" d="M58 82 L42 88 L58 96Z" fill="#f9a8d4"/>
+  <circle class="cordGlow" cx="42" cy="88" r="7" fill="#22d3ee" opacity="0"/>
+  <path d="M34 128 L34 146 M50 128 L50 146" stroke="#22d3ee" stroke-width="5" opacity=".4" stroke-linecap="round"/>
+  <text x="42" y="162" text-anchor="middle" fill="rgba(247,242,255,.65)" font-size="10">vocal cords vibrate</text>
+ </g>
+ <!-- lungs / breath -->
+ <g transform="translate(282,58)">
+  <path class="lungL" d="M0 0 Q-22 8 -20 44 Q-18 72 2 70 Q10 40 6 6Z" fill="#38bdf8" opacity=".55"/>
+  <path class="lungR" d="M16 0 Q38 8 36 44 Q34 72 14 70 Q6 40 10 6Z" fill="#38bdf8" opacity=".55"/>
+  <text x="8" y="92" text-anchor="middle" fill="rgba(247,242,255,.65)" font-size="10">breath</text>
+ </g>
+</svg>
+<svg viewBox="0 0 340 74" role="img" aria-label="Pitch line">
+ <line x1="8" y1="14" x2="332" y2="14" stroke="rgba(255,255,255,.14)"/><line x1="8" y1="37" x2="332" y2="37" stroke="rgba(255,255,255,.14)"/><line x1="8" y1="60" x2="332" y2="60" stroke="rgba(255,255,255,.14)"/>
+ <text x="8" y="11" fill="rgba(247,242,255,.55)" font-size="9">high</text><text x="8" y="72" fill="rgba(247,242,255,.55)" font-size="9">low · pitch line your voice travels</text>
+ <polyline class="pitchPath" fill="none" stroke="#f472b6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" points=""/>
+ <circle class="pitchDot" r="5" fill="#22d3ee" opacity="0"/>
+</svg>
+<div class="breathLabel">BREATH / AIRFLOW · <span class="vowelLabel">—</span></div>
+<div class="breathTrack"><div class="breathFill"></div></div>
+<div class="anatTip">Tap a voice note or sing into Live mic — mouth, cords, breath and pitch line move with the sound.</div>`;}
+function buildAnatomy(){["#anatomyVoice","#anatomyLive"].forEach(s=>{const el=$(s);if(el)el.innerHTML=anatomySVG();});}
+function anatFrame(){
+ const now=performance.now();
+ anat.open+=(anat.target-anat.open)*.22;
+ if(now>anat.until)anat.target*=.86;
+ anat.breath=anat.open;
+ const t=now/1000, vib=Math.sin(t*(18+anat.midi*.55))*anat.open; // faster wobble = higher pitch
+ $$(".anatomy").forEach(root=>{
+  const q=s=>root.querySelector(s);if(!q(".mouthHole"))return;
+  const ry=1.5+anat.open*15, rx=(5+anat.wide*8)*(1-anat.open*.18);
+  const hole=q(".mouthHole");hole.setAttribute("ry",ry.toFixed(1));hole.setAttribute("rx",rx.toFixed(1));
+  hole.setAttribute("cy",(108+anat.open*5).toFixed(1));
+  q(".jaw").setAttribute("transform",`translate(0 ${(anat.open*11).toFixed(1)})`);
+  q(".tongue").setAttribute("transform",`translate(0 ${(anat.open*6).toFixed(1)}) scale(1 ${(1-anat.open*.25).toFixed(2)})`);
+  q(".cordL").setAttribute("transform",`translate(${(vib*2.6).toFixed(1)} 0)`);
+  q(".cordR").setAttribute("transform",`translate(${(-vib*2.6).toFixed(1)} 0)`);
+  q(".cordGlow").setAttribute("opacity",(anat.open*.75).toFixed(2));
+  q(".cordGlow").setAttribute("r",(5+anat.open*9).toFixed(1));
+  const ls=1+anat.breath*.13;
+  q(".lungL").setAttribute("transform",`scale(${ls.toFixed(3)} 1)`);
+  q(".lungR").setAttribute("transform",`translate(${(-(ls-1)*16).toFixed(1)} 0) scale(${ls.toFixed(3)} 1)`);
+  root.querySelectorAll(".airDot").forEach((d,i)=>{
+    d.setAttribute("opacity",(anat.open*(.95-i*.28)).toFixed(2));
+    d.setAttribute("cx",(128+i*15+Math.sin(t*9-i)*3*anat.open).toFixed(1));});
+  q(".breathFill").style.width=Math.round(anat.breath*100)+"%";
+ });
+ if(anat.open>.012||anat.target>.012)anat.raf=requestAnimationFrame(anatFrame);
+ else{anat.open=0;anat.raf=null;}
+}
+function singVisual(midiFloat,style="Soul",volume=.8,durMs=850){
+ anat.style=style;anat.midi=midiFloat;
+ const pitchT=Math.max(0,Math.min(1,(midiFloat-52)/30)); // higher note = more open
+ const styleOpen={Scream:1,Rock:.85,Soul:.68,Pop:.58,Choir:.5,Rap:.55,Mic:.65}[style]??.65;
+ anat.wide={Scream:.95,Rock:.8,Pop:.95,Choir:.25,Soul:.55,Rap:.7,Mic:.6}[style]??.6;
+ anat.target=Math.min(1,(.35+pitchT*.55)*styleOpen*(.55+volume*.65));
+ anat.until=performance.now()+durMs;
+ // pitch line history
+ anat.history.push(midiFloat);if(anat.history.length>42)anat.history.shift();
+ const pts=anat.history.map((m,i)=>{
+   const x=10+i*(320/Math.max(1,41)), y=64-Math.max(0,Math.min(1,(m-48)/36))*52;
+   return x.toFixed(0)+","+y.toFixed(0);}).join(" ");
+ $$(".anatomy").forEach(root=>{
+  const q=s=>root.querySelector(s);if(!q(".pitchPath"))return;
+  q(".pitchPath").setAttribute("points",pts);
+  const last=pts.split(" ").pop().split(",");
+  const dot=q(".pitchDot");dot.setAttribute("cx",last[0]);dot.setAttribute("cy",last[1]);dot.setAttribute("opacity","1");
+  q(".anatNote").textContent=nname(Math.round(midiFloat))+" · "+style;
+  q(".vowelLabel").textContent="vowel: "+(ANAT_VOWEL[style]||"ah");
+  q(".anatTip").textContent=ANAT_TIPS[style]||ANAT_TIPS.Soul;
+ });
+ if(style==="Rap"){ // rhythmic mouth pulses
+   [0,1,2].forEach(i=>setTimeout(()=>{anat.target=.85;anat.until=performance.now()+130;
+     if(!anat.raf)anat.raf=requestAnimationFrame(anatFrame);},i*180));
+ }
+ if(!anat.raf)anat.raf=requestAnimationFrame(anatFrame);
+}
+let ghostMouthTimer=null;
+function ghostSing(midi){
+ const openEl=$("#ghostMouthOpen"),mouth=$("#ghostMouth");if(!openEl)return;
+ const ry=2+Math.max(0,Math.min(1,(midi-60)/24))*5;
+ let n=0;clearInterval(ghostMouthTimer);
+ ghostMouthTimer=setInterval(()=>{
+   n++;const o=n%2?ry:ry*.35;
+   openEl.setAttribute("ry",o.toFixed(1));openEl.setAttribute("opacity",n>7?"0":".95");
+   if(mouth)mouth.setAttribute("opacity",n>7?"1":".25");
+   if(n>7)clearInterval(ghostMouthTimer);
+ },130);
+}
+
 /* ---------- Voices ---------- */
 const VSTYLES=["Pop","Rock","Scream","Rap","Choir","Soul"];
 let vStyle="Soul";
@@ -285,6 +415,7 @@ function voiceNote(midi){
  else if(vStyle==="Pop"){mk(f,"triangle",.9);mk(f*2,"sine",.4);}
  else mk(f,"sawtooth",.7);
  out(dest,wet);
+ singVisual(midi+semis,vStyle,.85,900);
  recordNote({type:"voice",midi,vel:.8});
  ghostHarmonize(midi);
 }
@@ -317,7 +448,7 @@ function ghostHarmonize(midi){
    o.type="sine";o.frequency.value=mf(harm);
    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.06);
    g.gain.exponentialRampToValueAtTime(.0001,t+1.1);
-   o.connect(g);out(g,.6);o.start(t);o.stop(t+1.2);
+   o.connect(g);out(g,.6);o.start(t);o.stop(t+1.2);ghostSing(harm);
  },180);
  if(Math.random()<.35)ghostSay(pick(["harmonizing, not copying. there's a difference 😌","tapped in. you're welcome","ghost note activated 👻"]));
 }
@@ -574,6 +705,9 @@ async function toggleMic(){
      $("#tunerNote").textContent=nname(midi);
      $("#tunerCents").textContent=(cents>0?"+":"")+cents+" cents "+(Math.abs(cents)<8?"✓ in tune":cents>0?"(sharp)":"(flat)");
      $("#tunerNeedle").style.left=(50+Math.max(-50,Math.min(50,cents)))+"%";
+     let rms=0;for(let i=0;i<buf.length;i+=4)rms+=buf[i]*buf[i];
+     rms=Math.sqrt(rms/(buf.length/4));
+     singVisual(midiFloat,"Mic",Math.min(1,rms*7),260);
      const now=Date.now();
      if(midi!==lastLiveNote&&now-lastLiveAt>350){
        lastLiveNote=midi;lastLiveAt=now;
@@ -591,4 +725,4 @@ $("#micToggle").onclick=toggleMic;
 $("#ampToggle").onclick=e=>{ampOn=!ampOn;
  e.target.textContent="Amp sim: "+(ampOn?"on":"off");e.target.classList.toggle("sel",ampOn);};
 
-drawGuitar();drawBass();applyGenre(genreName);loadDemos();
+buildAnatomy();drawGuitar();drawBass();applyGenre(genreName);loadDemos();

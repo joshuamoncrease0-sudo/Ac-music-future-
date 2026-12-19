@@ -13,3 +13,4 @@ Ghost notes, genre worlds, demo recorder, real-instrument mic mode + phone play 
 Static site: works on Vercel / GitHub Pages. iPhone Safari: tap Sound ON first.
 
 Built by Ac + Muse, Dec 2026.
+- Visual singing anatomy: animated mouth/jaw/tongue, throat + vibrating vocal cords, breath/airflow + lungs, pitch line — synced to voice pads, live mic, and Ghost harmony (her mouth moves too). Stylized learning diagram, not medical.

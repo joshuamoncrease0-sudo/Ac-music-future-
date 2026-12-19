@@ -48,7 +48,8 @@
  </div>
 
  <div id="view-voice" class="view hidden">
-  <div class="hint">Tap a style, then tap notes. Ghost harmonizes — she doesn't copy you.</div>
+  <div class="hint">Tap a style, then tap notes. Watch the mouth, throat + breath — this is how the sound is made. Ghost harmonizes — she doesn't copy you.</div>
+  <div class="anatomy" id="anatomyVoice"></div>
   <div class="row" id="voiceStyles"></div>
   <label>Pitch <input type="range" id="vPitch" min="-12" max="12" value="0"></label>
   <label>Octave <input type="range" id="vOct" min="-1" max="1" step="1" value="0"></label>
@@ -84,6 +85,7 @@
  <div id="tunerCents">tap start, allow mic</div>
  <div id="tunerBar"><div id="tunerNeedle"></div></div>
  <div id="liveGhost" class="hint"></div>
+ <div class="anatomy" id="anatomyLive"></div>
 </section>
 </main>
 
@@ -100,6 +102,7 @@
   <circle cx="50" cy="44" r="3.4" fill="#111"/><circle cx="70" cy="44" r="3.4" fill="#111"/>
   <circle cx="51.2" cy="42.8" r="1.1" fill="#fff"/><circle cx="71.2" cy="42.8" r="1.1" fill="#fff"/>
   <ellipse cx="43" cy="52" rx="5" ry="3" fill="#fda4af" opacity=".8"/><ellipse cx="77" cy="52" rx="5" ry="3" fill="#fda4af" opacity=".8"/>
+  <ellipse id="ghostMouthOpen" cx="60" cy="57" rx="5" ry="1" fill="#881337" opacity="0"/>
   <path id="ghostMouth" d="M54 55 Q60 60 66 55" stroke="#be185d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
   <path d="M44 72 L76 72 L86 132 L34 132Z" fill="url(#dress)"/>
   <path d="M44 78 L24 108" stroke="#ffe4e6" stroke-width="9" stroke-linecap="round"/>

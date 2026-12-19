@@ -76,3 +76,13 @@ nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-b
 nav button{flex:1;padding:13px 4px;font-size:14.5px;font-weight:800;border:none;background:transparent;border-radius:17px}
 nav button.sel{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#16081f}
 ul{padding-left:18px}li{margin:9px 0;color:var(--mut)}
+
+/* visual singing anatomy */
+.anatomy{margin:14px 0;padding:14px;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025));border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14)}
+.anatomy svg{width:100%;height:auto;display:block}
+.anatomy .anatTitle{font-family:Fraunces,serif;font-size:19px;font-weight:900}
+.anatomy .anatNote{font-size:24px;font-weight:900;color:var(--acc2)}
+.anatomy .anatTip{font-size:13px;color:var(--mut);line-height:1.45;margin-top:6px}
+.breathTrack{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}
+.breathFill{height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .12s}
+.breathLabel{font-size:11px;letter-spacing:.12em;color:var(--mut);margin-top:8px;font-weight:800}
