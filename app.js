@@ -3199,3 +3199,414 @@ function gfCallCheck(midi){
    if(typeof drawKB==="function")drawKB();
  }
 })();
+
+/* ================================================================
+   SONG MODE — play WITH Ghost for a whole ~3-minute song.
+   Research basis (original implementation, no copied code/text):
+   - Computer accompaniment / score following (Dannenberg; Raphael's
+     Informatics Philharmonic): track the soloist, predict timing
+     evolution (Kalman-style smoothing), accompany in a supporting
+     role. Here: tempo following from note onsets with clamped,
+     smoothed adjustment — the band eases toward Ac, never jerks.
+   - Improvised duet research (Xia): accompaniment should respond to
+     melody timing/density. Here: ducking under busy playing, fills
+     only from Ac's own motif when he leaves space.
+   - Song form practice: sections in 4/8/16-bar groups, verse lower/
+     sparser, chorus fullest, bridge contrast, final chorus doubled.
+     Bar seconds in 4/4 = 240/BPM; structure scaled to target length.
+   - Mistake cover, human-accompanist style: never stop, never
+     correct the soloist's note. Harmonize underneath, resolve by
+     step, and if the soloist insists on a note, reinterpret the key
+     around it. His choices always win; Ghost never takes over.
+   ================================================================ */
+/* SONG-LOGIC-START */
+const SONG_TEMPLATES={
+ pop:{label:"Pop / Soul",sections:[["Intro",4,.35],["Verse",8,.5],["Pre-chorus",4,.65],["Chorus",8,.95],
+   ["Verse",8,.55],["Pre-chorus",4,.7],["Chorus",8,1],["Bridge",8,.6],["Final Chorus",16,1],["Outro",4,.35]]},
+ rap:{label:"Rap / Trap",sections:[["Intro",4,.4],["Verse",16,.65],["Hook",8,.95],["Verse",16,.7],
+   ["Hook",8,1],["Bridge",8,.55],["Final Hook",16,1],["Outro",4,.35]]},
+ emo:{label:"Emo / Skater",sections:[["Intro",4,.5],["Verse",8,.6],["Chorus",8,1],["Verse",8,.65],
+   ["Chorus",8,1],["Bridge",8,.5],["Final Chorus",16,1],["Outro",4,.4]]},
+ soul:{label:"Slow Soul / Lo-fi",sections:[["Intro",4,.3],["Verse",8,.45],["Chorus",8,.8],
+   ["Verse",8,.5],["Chorus",8,.85],["Bridge",8,.45],["Final Chorus",16,.9],["Outro",8,.3]]}};
+function songBuildStructure(bpm,targetSec,templateName){
+ const tpl=SONG_TEMPLATES[templateName]||SONG_TEMPLATES.pop;
+ const barSec=240/Math.max(40,Math.min(200,bpm));
+ let totalBars=Math.max(24,Math.round(targetSec/barSec/4)*4);
+ const baseBars=tpl.sections.reduce((a,s)=>a+s[1],0);
+ let sections=tpl.sections.map(([name,bars,energy])=>({
+   name,energy,bars:Math.max(2,Math.round(bars*totalBars/baseBars/2)*2)}));
+ let sum=sections.reduce((a,s)=>a+s.bars,0);
+ /* trim/grow the final chorus first, then verses — form stays musical */
+ const growIdx=sections.findIndex(s=>/Final/.test(s.name));
+ let guard=0;
+ while(sum!==totalBars&&guard++<200){
+   const step=sum<totalBars?2:-2;
+   const idx=step>0?growIdx:sections.findIndex((s,i)=>i!==growIdx&&s.bars>4&&/Verse|Chorus|Hook/.test(s.name));
+   if(idx<0)break;
+   if(sections[idx].bars+step<2)break;
+   sections[idx].bars+=step;sum+=step;
+ }
+ let bar=0;
+ sections.forEach(s=>{s.startBar=bar;s.startSec=+(bar*barSec).toFixed(1);bar+=s.bars;});
+ return{sections,totalBars:sum,barSec,durationSec:+(sum*barSec).toFixed(1),bpm};
+}
+function songSectionAt(structure,bar){
+ return structure.sections.find(s=>bar>=s.startBar&&bar<s.startBar+s.bars)||null;
+}
+function songCoverNote(midi,scalePcs,chord){
+ /* Classify Ac's note. NEVER change it. Decide how Ghost covers under it. */
+ const pc=gfPc(midi),tones=gfChordTones(chord);
+ if(tones.slice(0,3).includes(pc))return{kind:"chord",cover:null,resolve:null,
+   msg:"right on the chord"};
+ if(scalePcs.includes(pc))return{kind:"scale",cover:null,resolve:null,
+   msg:"in key, floating over the chord"};
+ if(tones.slice(3).includes(pc))return{kind:"extension",cover:null,resolve:null,
+   msg:"pretty extension — Ghost leans into it"};
+ /* clash: harmonize underneath with the nearest chord tone a 3rd/6th away,
+    and offer a step resolution Ghost will play softly next beat */
+ let best=null,bestScore=1e9;
+ for(let cand=midi-9;cand<=midi+9;cand++){
+   if(!tones.slice(0,3).includes(gfPc(cand)))continue;
+   const iv=Math.abs(cand-midi)%12;
+   const consonance=(iv===3||iv===4||iv===8||iv===9)?0:(iv===7||iv===5)?1:3;
+   const score=consonance*10+Math.abs(cand-midi);
+   if(score<bestScore){bestScore=score;best=cand;}
+ }
+ const resolve=scalePcs.includes(gfPc(midi+1))?midi+1:midi-1;
+ return{kind:"clash",cover:best,resolve,
+   msg:"covered — your note stays, Ghost harmonizes under it and resolves by step"};
+}
+function songQuantizeSoft(tMs,gridMs,strength){
+ /* Soft quantize for the RECORDING only: move at most strength*40% of
+    the error, keep the human push/pull. Original time is preserved
+    by the caller; Ac's timing is never erased. */
+ const snapped=Math.round(tMs/gridMs)*gridMs;
+ const move=(snapped-tMs)*Math.max(0,Math.min(1,strength))*.4;
+ return{t:Math.round(tMs+move),movedMs:Math.round(move)};
+}
+function songTempoFollow(currentBpm,baseBpm,ioisMs){
+ /* Kalman-flavored: trust recent onsets a little, clamp hard.
+    IOIs may be beats or eighth notes; snap each to the nearer grid. */
+ if(!ioisMs||ioisMs.length<3)return currentBpm;
+ const beatMs=60000/baseBpm;
+ const estimates=ioisMs.filter(t=>t>180&&t<2200).map(t=>{
+   const asBeat=60000/t,asEighth=30000/t;
+   return Math.abs(asBeat-baseBpm)<Math.abs(asEighth-baseBpm)?asBeat:asEighth;
+ }).filter(b=>Math.abs(b-baseBpm)/baseBpm<.25);
+ if(estimates.length<3)return currentBpm;
+ estimates.sort((a,b)=>a-b);
+ const median=estimates[Math.floor(estimates.length/2)];
+ const clamped=Math.max(baseBpm*.92,Math.min(baseBpm*1.08,median));
+ return +(currentBpm+(clamped-currentBpm)*.18).toFixed(2);
+}
+function songDuckLevel(recentUserNotes,sectionEnergy){
+ /* Busy lead -> Ghost steps back. Sparse lead -> Ghost supports more. */
+ const density=Math.min(1,recentUserNotes/10);
+ return +(0.35+0.65*sectionEnergy*(1-density*.55)).toFixed(3);
+}
+/* SONG-LOGIC-END */
+
+const SONG={on:false,structure:null,bar:0,beat:0,timer:null,startedAt:0,
+ baseBpm:84,bpm:84,level:.7,cover:"gentle",record:true,notes:[],userNotes:0,
+ covers:0,clashPcs:{},adoptedPcs:new Set(),iois:[],lastOnset:0,lastUserAt:0,
+ motif:[],motifCaptured:false,recorder:null,chunks:[],blob:null,duckUntil:0,
+ chordOverride:null,sectionIdx:0};
+function songStatus(txt){const el=$("#songStatus");if(el)el.innerHTML=txt;}
+function songFmt(sec){return Math.floor(sec/60)+":"+String(Math.floor(sec%60)).padStart(2,"0");}
+function songRenderTimeline(){
+ const box=$("#songTimeline");if(!box||!SONG.structure)return;
+ const total=SONG.structure.totalBars;
+ box.innerHTML=SONG.structure.sections.map((s,i)=>
+  `<button class="songSec${SONG.on&&i===SONG.sectionIdx?" now":""}" data-sec="${i}"
+    style="flex:${s.bars} 1 0" title="${s.name} · ${s.bars} bars · ${songFmt(s.startSec)}">
+    <span>${s.name}</span><small>${songFmt(s.startSec)}</small></button>`).join("");
+ box.querySelectorAll(".songSec").forEach(b=>b.onclick=()=>{
+   const s=SONG.structure.sections[+b.dataset.sec];
+   if(SONG.on){SONG.bar=s.startBar;SONG.beat=0;songStatus("<strong>"+s.name+"</strong> — you called it, Ghost jumped with you.");}
+   else songStatus("<strong>"+s.name+"</strong> starts at "+songFmt(s.startSec)+" ("+s.bars+" bars). Start the song and play over it.");
+   songRenderTimeline();});
+}
+function songBuild(){
+ SONG.baseBpm=G.bpm;SONG.bpm=G.bpm;
+ SONG.structure=songBuildStructure(G.bpm,+($("#songLength")?$("#songLength").value:180),
+   $("#songTemplate")?$("#songTemplate").value:"pop");
+ songRenderTimeline();
+ return SONG.structure;
+}
+function songChordForBar(bar,section){
+ if(SONG.chordOverride)return SONG.chordOverride;
+ const prog=G.prog;
+ const offset=section&&/Bridge/.test(section.name)?2:0;
+ const name=prog[(bar+offset)%prog.length];
+ const c=CHORDS[name];
+ return{name,rootPc:c?gfPc(c.root):0,root:c?c.root:45,minor:/m(?!aj)/.test(name)};
+}
+function songNote(who,type,midi,vel,kind){
+ const t=performance.now()-SONG.startedAt;
+ SONG.notes.push({who,type,midi,vel,kind:kind||null,t:Math.round(t),
+   bar:SONG.bar,section:SONG.structure?songSectionAt(SONG.structure,SONG.bar)?.name:null});
+}
+function songPlayBeat(){
+ if(!SONG.on)return;
+ const structure=SONG.structure;
+ const section=songSectionAt(structure,SONG.bar);
+ if(!section){songFinish();return;}
+ SONG.sectionIdx=structure.sections.indexOf(section);
+ const beatSec=60/SONG.bpm;
+ const chord=songChordForBar(SONG.bar,section);
+ const recent=SONG.notes.filter(n=>n.who==="ac"&&performance.now()-SONG.startedAt-n.t<4000).length;
+ const duck=performance.now()<SONG.duckUntil?.45:1;
+ const lvl=SONG.level*songDuckLevel(recent,section.energy)*duck;
+ const trap=genreName.includes("Rap")||genreName.includes("EDM");
+ const b=SONG.beat;
+ /* drums */
+ if(section.energy>.35){
+   if(b===0||(trap&&b===2))setTimeout(()=>{drum(trap?"808":"kick",.85*lvl+.15,{noRecord:true,noGhost:true});
+     songNote("ghost","drum",36,.8,trap?"808":"kick");},0);
+   if(b===1||b===3)setTimeout(()=>{drum("snare",.7*lvl+.1,{noRecord:true,noGhost:true});
+     songNote("ghost","drum",38,.7,"snare");},0);
+   for(let h=0;h<2;h++)setTimeout(()=>{drum("hat",(.3+h*.18)*lvl+.06,{noRecord:true,noGhost:true});
+     songNote("ghost","drum",42,.35,"hat");},h*beatSec*500);
+   if(section.energy>.85&&b===0&&SONG.bar===section.startBar)
+     setTimeout(()=>drum("crash",.4*lvl,{noRecord:true,noGhost:true}),0);
+ }
+ /* bass: root on 1, fifth / and-of-3 as energy rises */
+ if(b===0){pluck(chord.root-12,.75*lvl+.1,{bass:true,noRecord:true,noGhost:true});
+   songNote("ghost","bass",chord.root-12,.75);}
+ if(b===2&&section.energy>.5){pluck(chord.root-5,.55*lvl,{bass:true,noRecord:true,noGhost:true});
+   songNote("ghost","bass",chord.root-5,.55);}
+ /* chords / arp: sparse in verse, full in chorus */
+ const tones=gfChordTones(chord).slice(0,section.energy>.8?5:4)
+   .map(pc=>{let m=60+pc;if(m<57)m+=12;return m;});
+ if(b===0){tones.slice(0,3).forEach((m,i)=>setTimeout(()=>{
+   pluck(m,.34*lvl+.05,{noRecord:true,noGhost:true});songNote("ghost","guitar",m,.4);},i*45));}
+ if(section.energy>.55&&(b===1||b===3)){
+   const m=tones[(SONG.bar+b)%tones.length]+12;
+   pluck(m,.4*lvl,{noRecord:true,noGhost:true});songNote("ghost","guitar",m,.45);}
+ /* fill silence with HIS motif only — never a takeover solo */
+ const silentFor=performance.now()-SONG.lastUserAt;
+ if(b===0&&SONG.motifCaptured&&silentFor>beatSec*8000&&section.energy>.45&&SONG.bar%2===0){
+   SONG.motif.slice(0,6).forEach((m,i)=>setTimeout(()=>{
+     pluck(m,.42*lvl,{noRecord:true,noGhost:true});songNote("ghost","guitar",m,.45);},
+     i*beatSec*500));
+   songStatus("<strong>"+section.name+"</strong> · "+chord.name+" — space opened, Ghost echoes your motif back, soft.");
+ }else if(b===0){
+   songStatus("<strong>"+section.name+"</strong> · "+chord.name+" · bar "+(SONG.bar+1)+"/"+structure.totalBars+
+     " · "+songFmt(SONG.bar*structure.barSec)+" / "+songFmt(structure.durationSec)+
+     " · tempo "+Math.round(SONG.bpm)+" (following you) · your notes "+SONG.userNotes+" · covers "+SONG.covers);
+   songRenderTimeline();
+ }
+ SONG.beat++;
+ if(SONG.beat>=4){SONG.beat=0;SONG.bar++;SONG.chordOverride=null;}
+ SONG.timer=setTimeout(songPlayBeat,beatSec*1000);
+}
+function songStart(){
+ audio();songBuild();
+ SONG.on=true;SONG.bar=0;SONG.beat=0;SONG.notes=[];SONG.userNotes=0;SONG.covers=0;
+ SONG.clashPcs={};SONG.adoptedPcs=new Set();SONG.iois=[];SONG.motif=[];
+ SONG.motifCaptured=false;SONG.startedAt=performance.now();SONG.lastUserAt=performance.now();
+ SONG.blob=null;
+ const btn=$("#songStart");if(btn)btn.textContent="Stop Song";
+ if(SONG.record){
+   try{const dest=AC.createMediaStreamDestination();analyser.connect(dest);
+     SONG.recorder=new MediaRecorder(dest.stream);SONG.chunks=[];
+     SONG.recorder.ondataavailable=e=>SONG.chunks.push(e.data);
+     SONG.recorder.onstop=()=>{SONG.blob=new Blob(SONG.chunks,
+       {type:SONG.recorder.mimeType||"audio/webm"});};
+     SONG.recorder.start();
+   }catch(e){SONG.recorder=null;}
+ }
+ ghostSay("song mode. you lead, I follow. mess up — I got you covered, it's still your song.");
+ songPlayBeat();
+}
+function songFinish(){
+ SONG.on=false;clearTimeout(SONG.timer);
+ const btn=$("#songStart");if(btn)btn.textContent="Start Song";
+ if(SONG.recorder&&SONG.recorder.state==="recording")SONG.recorder.stop();
+ songRenderTimeline();
+ songStatus("<strong>Song complete.</strong> "+SONG.userNotes+" notes from you, "+
+   SONG.notes.filter(n=>n.who==="ghost").length+" from Ghost, "+SONG.covers+
+   " mistakes covered. Export the full song or save it — it's yours.");
+ ghostSay("that's a whole song. YOUR song. export it before you forget how good that felt");
+}
+function songUserNote(midi,source){
+ if(!SONG.on)return;
+ const now=performance.now();
+ /* group strum bursts: evaluate once per burst */
+ SONG.pending=(SONG.pending||[]);SONG.pending.push(midi);
+ clearTimeout(SONG.pendingTimer);
+ SONG.pendingTimer=setTimeout(()=>{
+   const burst=[...new Set(SONG.pending.splice(0))].sort((a,b)=>a-b);
+   const melody=burst[burst.length-1];
+   SONG.userNotes++;
+   SONG.lastUserAt=now;
+   if(SONG.lastOnset)SONG.iois.push(now-SONG.lastOnset);
+   SONG.lastOnset=now;
+   if(SONG.iois.length>16)SONG.iois.shift();
+   SONG.bpm=songTempoFollow(SONG.bpm,SONG.baseBpm,SONG.iois);
+   /* soft-quantized copy for the record; original timing kept */
+   const grid=60000/SONG.bpm/2;
+   const q=songQuantizeSoft(now-SONG.startedAt,grid,SONG.cover==="strong"?.8:SONG.cover==="gentle"?.45:0);
+   SONG.notes.push({who:"ac",type:"guitar",midi:melody,vel:.85,t:q.t,rawT:Math.round(now-SONG.startedAt),
+     movedMs:q.movedMs,bar:SONG.bar,chordNotes:burst});
+   /* capture his motif from the first chorus/hook (or first 6 notes) */
+   const section=songSectionAt(SONG.structure,SONG.bar);
+   if(!SONG.motifCaptured){
+     SONG.motif.push(melody);
+     if(SONG.motif.length>=6&&(section&&/Chorus|Hook/.test(section.name)||SONG.bar>8))
+       SONG.motifCaptured=true;
+   }
+   /* his chord wins next bar */
+   if(burst.length>=3&&typeof detectChord==="function"){
+     const name=detectChord();
+     if(name&&CHORDS[name])SONG.chordOverride={name,rootPc:gfPc(CHORDS[name].root),
+       root:CHORDS[name].root,minor:/m(?!aj)/.test(name)};
+   }
+   /* mistake cover */
+   if(SONG.cover==="off")return;
+   const chord=songChordForBar(SONG.bar,section);
+   const scalePcs=[...new Set([...G.scale.map(gfPc),...SONG.adoptedPcs])];
+   const verdict=songCoverNote(melody,scalePcs,chord);
+   if(verdict.kind==="clash"){
+     const pc=gfPc(melody);
+     SONG.clashPcs[pc]=(SONG.clashPcs[pc]||0)+1;
+     if(SONG.clashPcs[pc]>=3&&!SONG.adoptedPcs.has(pc)){
+       SONG.adoptedPcs.add(pc);
+       songStatus("<strong>Your note wins.</strong> You keep choosing "+NAMES[pc]+
+         ", so Ghost bent the key around you. That's not a mistake anymore — that's your sound.");
+       ghostSay(NAMES[pc]+" is yours now. key updated. I follow you, remember?");
+       return;
+     }
+     SONG.covers++;SONG.duckUntil=performance.now()+900;
+     const strength=SONG.cover==="strong"?.55:.38;
+     if(verdict.cover!==null)setTimeout(()=>{
+       pluck(verdict.cover,strength*SONG.level,{noRecord:true,noGhost:true});
+       songNote("ghost","guitar",verdict.cover,strength);},60);
+     if(verdict.resolve!==null)setTimeout(()=>{
+       pluck(verdict.resolve,strength*.8*SONG.level,{noRecord:true,noGhost:true});
+       songNote("ghost","guitar",verdict.resolve,strength*.8);},
+       60000/SONG.bpm/2);
+     songStatus("<strong>Covered.</strong> "+nname(melody)+" over "+chord.name+" — "+verdict.msg+
+       ". Keep playing, don't stop for it.");
+   }
+ },95);
+}
+const _songGFO=ghostFutureObserve;
+ghostFutureObserve=function(midi,source){_songGFO(midi,source);songUserNote(midi,source);};
+function songExport(){
+ if(SONG.blob){
+   const a=document.createElement("a");a.href=URL.createObjectURL(SONG.blob);
+   a.download="ac-ghost-song.webm";a.click();
+   songStatus("<strong>Exported</strong> the full recorded song (webm). Your playing + Ghost accompaniment, start to finish.");
+   return;
+ }
+ if(!SONG.notes.length){songStatus("Play a song first — then Export gives you the whole thing.");return;}
+ /* fallback: replay the note record while capturing the master bus */
+ audio();
+ try{const dest=AC.createMediaStreamDestination();analyser.connect(dest);
+   const rec=new MediaRecorder(dest.stream),chunks=[];
+   rec.ondataavailable=e=>chunks.push(e.data);
+   rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});
+     const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+     a.download="ac-ghost-song.webm";a.click();
+     songStatus("<strong>Exported</strong> full song playback (webm). Note: live mic audio itself is only captured when Record song is on during the performance.");};
+   rec.start();
+   const notes=SONG.notes.slice().sort((a,b)=>a.t-b.t);
+   notes.forEach(n=>setTimeout(()=>{
+     if(n.type==="drum")drum(n.kind||"kick",n.vel,{noRecord:true,noGhost:true});
+     else pluck(n.midi,n.vel,{bass:n.type==="bass",noRecord:true,noGhost:true});
+   },n.t));
+   const end=notes.length?notes[notes.length-1].t+2500:1000;
+   songStatus("<strong>Rendering export…</strong> playing the full song back ("+songFmt(end/1000)+"). Don't tap instruments.");
+   setTimeout(()=>{try{rec.stop();}catch(e){}},end);
+ }catch(e){songStatus("Export not supported in this browser.");}
+}
+function songSave(){
+ if(!SONG.notes.length){songStatus("Nothing to save yet — start a song and play.");return;}
+ const list=JSON.parse(localStorage.getItem("mfv-demos")||"[]");
+ list.push({name:"Ghost Song "+(list.length+1),genre:genreName,at:Date.now(),
+   notes:SONG.notes.map(n=>({type:n.type,midi:n.midi,vel:n.vel,kind:n.kind,t:n.t,who:n.who}))});
+ localStorage.setItem("mfv-demos",JSON.stringify(list));
+ if(typeof loadDemos==="function")loadDemos();
+ songStatus("<strong>Saved</strong> to your demos in Studio — your notes and Ghost's, tagged who played what.");
+}
+(function initSongMode(){
+ const start=$("#songStart");if(!start)return;
+ songBuild();
+ start.onclick=()=>{SONG.on?songFinish():songStart();};
+ const exp=$("#songExport");if(exp)exp.onclick=songExport;
+ const save=$("#songSave");if(save)save.onclick=songSave;
+ const tpl=$("#songTemplate");if(tpl)tpl.onchange=()=>{if(!SONG.on)songBuild();};
+ const len=$("#songLength");if(len)len.onchange=()=>{if(!SONG.on)songBuild();};
+ const cover=$("#songCover");if(cover)cover.onchange=()=>{SONG.cover=cover.value;};
+ const rec=$("#songRecordToggle");
+ if(rec)rec.onclick=()=>{SONG.record=!SONG.record;
+   rec.textContent="Record song: "+(SONG.record?"on":"off");
+   rec.classList.toggle("sel",SONG.record);};
+ const lvl=$("#songLevel");
+ if(lvl)lvl.oninput=()=>{SONG.level=lvl.value/100;$("#songLevelVal").textContent=lvl.value;};
+ const genreSel=$("#genre");
+ if(genreSel)genreSel.addEventListener("change",()=>setTimeout(()=>{if(!SONG.on)songBuild();},80));
+ if(typeof KB!=="undefined"){
+  KB.push(
+  ["App","Song Mode: whole song with Ghost","Song Mode builds a full structure — intro, verse, pre-chorus, chorus, bridge, final chorus, outro — scaled to about 3 minutes at your genre tempo (bar = 240/BPM seconds). You lead on any instrument or mic; Ghost plays drums, bass, chords and arps underneath, fuller in choruses, sparse in verses. Tap a section to jump there.","song mode whole song structure verse chorus bridge 3 minutes"],
+  ["App","Mistake cover: Ghost has your back","If a note clashes, Ghost never changes or mutes your note. She harmonizes underneath with a consonant chord tone, resolves by step on the next beat, and ducks the band for a breath so it sounds intentional. Keep choosing that note and she bends the key around you — your choice wins. Cover strength is yours to set, including off.","mistake cover wrong note harmonize recover ghost"],
+  ["App","How Ghost follows your tempo and chords","Ghost estimates your tempo from your note timing, smooths it, and clamps it within 8 percent of the genre tempo so the band eases toward you without jerking — the phone version of score-following accompaniment research. Play a different chord and the next bar follows your chord. Play busy and Ghost ducks; leave space and she echoes your own motif, never a takeover solo.","tempo following score following accompaniment follows lead ducking"],
+  ["App","Record and export the full song","With Record song on, the whole performance — your playing plus Ghost — is captured from the master bus and Export downloads it as webm audio. Save song stores the note record (tagged who played what) in Studio demos. Live mic voice is in the export only when Record was on during the take.","record export full song download save webm"],
+  ["Songwriting","Song structure that carries 3 minutes","Sections in 4/8/16-bar groups: intro sets mood (4-8 bars), verse tells the story sparse, pre-chorus ramps, chorus is fullest and arrives early, bridge contrasts once, final chorus doubles, outro says goodbye. Contrast is the arrangement: strip the verse so the chorus can lift.","song structure intro verse chorus bridge outro bars form"],
+  ["Theory","Passing tones and chromatic approach","A note outside the key that steps into a chord tone sounds like intention, not error — jazz and soul live on chromatic approach notes. Land on chord tones on strong beats and almost any path between them can work. That is exactly how Ghost covers: harmonize, then resolve by step.","passing tone chromatic approach resolve chord tone"],
+  ["Theory","Borrowed chords and modal interchange","Borrowing a chord from the parallel minor (iv or bVI in a major key) adds instant melancholy. If you keep playing a note outside the key, you may be implying a borrowed chord — good accompanists reinterpret instead of correcting. Ghost does this when you insist on a note.","borrowed chord modal interchange parallel minor reinterpret"]);
+  if(typeof drawKB==="function")drawKB();
+ }
+})();
+
+/* Deep knowledge expansion: music theory / mixing / mastering.
+   Original summaries written for this app; no copied text. */
+(function(){
+ if(typeof KB==="undefined")return;
+ KB.push(
+ /* ---- Theory deep ---- */
+ ["Theory","Voice leading: smooth chord movement","Move each note of a chord the smallest distance to the next chord. Common tones stay, other voices step. Smooth voice leading is why Rhodes progressions in soul feel like melting instead of jumping. On guitar, find voicings where one finger moves at a time.","voice leading smooth chords common tone step"],
+ ["Theory","Tritone substitution","Replace a dominant 7 chord with the dominant 7 a tritone away: G7 becomes Db7. They share the same guide tones (3rd and 7th swap), so resolution still works but the bass walks chromatically. Instant jazz/soul sophistication in a ii-V-I.","tritone substitution dominant jazz guide tones"],
+ ["Theory","Secondary dominants","Borrow the V chord of any chord you are heading to. Going to Am? Play E7 first, even in C major. Secondary dominants create temporary gravity toward their target and make simple progressions feel like a journey.","secondary dominant borrowed gravity progression"],
+ ["Theory","Cadences: how phrases end","Perfect cadence V-I is a full stop. Plagal IV-I is the amen. Interrupted V-vi is the plot twist. Half cadence ending on V is a question mark. Melodies and chords cadence together; strong songs plan their endings.","cadence perfect plagal interrupted half resolution"],
+ ["Theory","Melodic contour and phrasing","Great melodies arc: climb, peak, descend, rest. Repeat a rhythm with new notes, or notes with new rhythm, to stay memorable without monotony. Leave breath gaps — phrases are sentences, and rests are punctuation.","melody contour phrasing arc repetition rest"],
+ ["Theory","Rhythm: subdivision and syncopation","Feel 16ths inside every beat even when playing quarters. Syncopation accents the off-beats (the ands and the e/a of 16ths). Funk and neo-soul live between the grid lines; quantize too hard and the pocket dies.","rhythm subdivision syncopation pocket groove 16ths"],
+ ["Theory","Polyrhythm and odd groupings","Three against two, or accents grouped 3+3+2 in 4/4, creates forward lean without changing tempo. Math rock and emo use odd meters like 7/8 counted as 4+3. Start by clapping the grouping over a steady kick.","polyrhythm odd meter grouping math rock 7/8"],
+ ["Theory","Harmony: tension and release","Dominant chords, suspensions and extensions build tension; tonic chords and stepwise resolution release it. A sus4 hanging over the barline into the 3rd is one of the prettiest small dramas in pop and emo.","tension release suspension sus4 dominant"],
+ ["Theory","Bass line theory","Bass owns roots on strong beats, then walks with fifths, octaves, chromatic approaches and scale steps into the next root. Approach notes a semitone below the target make changes feel inevitable. In soul, the bass is a second melody.","bass line walking approach root fifth"],
+ ["Theory","Countermelody and harmony singing","A countermelody answers the lead in its gaps, usually simpler and lower. Harmony a third above or sixth below follows the scale, not fixed intervals. Ghost harmonizes this way: in-key, never copying.","countermelody harmony third sixth backing vocal"],
+ ["Theory","Key change and modulation tricks","Direct lift up a semitone or whole step for a final chorus is pop drama. Pivot chords shared by both keys make smooth modulations. Relative major/minor shifts change mood without changing notes.","modulation key change lift pivot relative"],
+ ["Theory","Ear training: intervals in songs","Anchor intervals to melodies you know: perfect fourth is the start of many anthems, major sixth is warm and open, minor seventh is bluesy. Sing scale degrees against a drone root; relative pitch beats perfect pitch for working musicians.","ear training intervals scale degrees drone relative pitch"],
+ /* ---- Mixing deep ---- */
+ ["Mixing","Reference tracks: how pros actually mix","Pick a finished song in your genre, level-match it to your mix, and A/B every few minutes. Check low end, vocal level and brightness against it. References stop ear fatigue from lying to you. The Mastering panel here has reference presets for exactly this.","reference track AB level match mix compare"],
+ ["Mixing","Subtractive EQ workflow","High-pass everything that is not kick or bass. Find mud with a narrow boost sweep, then cut it wide and shallow. Cut competing frequencies on the backing, not the lead. Small cuts in many places beat one huge boost.","subtractive eq high pass mud sweep cut"],
+ ["Mixing","Compression attack and release deep","Fast attack (under 1 ms) tames transients but can dull punch; slow attack (10-30 ms) lets the hit through then controls sustain. Release timed to the tempo breathes with the groove; too fast distorts bass, too slow pumps. Watch gain reduction dance, aim 2-4 dB on most sources.","compression attack release transient punch gain reduction"],
+ ["Mixing","Parallel compression (New York)","Blend a heavily compressed copy under the dry signal. You keep transients and add body, weight and room. Classic on drums and vocals. If your DAW lacks a mix knob, duplicate the track or use a send.","parallel compression new york blend drums vocal"],
+ ["Mixing","De-essing and vocal harshness","Sibilance lives around 5-9 kHz. A de-esser is a compressor listening only there, ducking esses without dulling the whole vocal. Record slightly off-axis and back off the mic to need less of it.","deesser sibilance harsh vocal ess"],
+ ["Mixing","Reverb types and when","Room glues, plate flatters vocals and snare, hall is cinematic, spring is surf/dub character, chamber is vintage soul. Pre-delay keeps the source in front. Tempo-time the decay so the tail ends before the next phrase.","reverb plate hall room spring pre-delay decay"],
+ ["Mixing","Delay as arrangement","Dotted-eighth delay is the emo/pop guitar signature. Slapback (80-140 ms) is rockabilly and intimate vocal. Ping-pong widens. Filter repeats dark and duck them under the dry signal so echoes fill gaps, not fight lines.","delay dotted eighth slapback ping pong echo"],
+ ["Mixing","Stereo imaging and mono compatibility","Pan by importance: kick, bass, lead vocal center; doubles and pads wide. Mid-side EQ can brighten sides without harshing the center. Always mono-check: phone speakers and clubs are often effectively mono.","stereo width mono compatibility panning mid side"],
+ ["Mixing","Low end management","Kick and bass share one sub region. Decide who owns below 60 Hz, sidechain or arrange around hits, high-pass synths and guitars, and check on small speakers where only harmonics of bass survive — saturation helps bass translate.","low end bass kick sub sidechain translate"],
+ ["Mixing","Vocal chain order","Corrective EQ and de-ess first, compression for level, saturation for presence, then time effects on sends. Tuning before heavy compression sounds more natural. Automation rides on top of everything. The vocal chain presets in Live follow this order.","vocal chain order eq compression tuning automation"],
+ ["Mixing","Drum mixing deep","Phase-check multi-mic kits. Parallel crush for weight, transient shaping for snap, room reverb for size, saturation for glue. Sample layering: one sample for attack, one for body. Ghost notes and velocity variation sell realism more than volume.","drum mixing phase parallel transient layering snare kick"],
+ ["Mixing","Mix bus processing","Glue compression at 1-2 dB gain reduction, gentle saturation, tiny EQ tilts. Mix into it from early on so balances account for it. If the mix falls apart with bus processing bypassed, the mix itself is not done.","mix bus glue compression saturation master chain"],
+ ["Mixing","Gain staging and headroom deep","Record peaks near -12 dBFS, keep plugin inputs in their sweet spot, leave 3-6 dB headroom before mastering. Headroom is not wasted volume; it is where transients live. Loudness comes at the end, once.","gain staging headroom peaks clipping levels"],
+ ["Mixing","Ear fatigue and monitoring","Mix at conversation level, take breaks every 30-45 minutes, check on phone, car and earbuds. Loud monitoring flatters bass and treble and ruins decisions. Fresh ears in the morning are a real mixing tool.","ear fatigue monitoring volume breaks translation"],
+ /* ---- Mastering deep ---- */
+ ["Mastering","LUFS, true peak and streaming loudness","Integrated LUFS measures perceived loudness over the whole song; true peak catches inter-sample overs. Streaming normalizes near -14 LUFS, so masters far louder just get turned down with less punch. Aim musical, peaks under -1 dBTP.","lufs true peak streaming loudness normalization"],
+ ["Mastering","Limiter deep: ceiling and release","Ceiling is the absolute peak cap, usually -1 dBTP for streaming. Release too fast distorts bass, too slow pumps. If limiting more than 3-4 dB, fix the mix balance instead. Compare level-matched bypass constantly.","limiter ceiling release true peak loudness"],
+ ["Mastering","Master EQ: broad strokes only","Half-dB shelves and wide bells. Brightness above 10 kHz, warmth in low mids, sub control below 40 Hz. Mastering EQ fixes tilt, not individual instruments — that is mixing's job.","master eq shelf tilt brightness warmth"],
+ ["Mastering","Stereo width in mastering","Mid-side processing can widen sides or tighten sub to mono. Excess width collapses in mono and sounds phasey. Keep low frequencies centered for power and vinyl/streaming safety.","mastering stereo width mid side mono sub"],
+ ["Mastering","Sequencing and album flow","Song order, gaps, fades and relative loudness between tracks are mastering too. A quiet song after a loud one needs intentional level, not matched LUFS. Singles still benefit from clean starts, ends and metadata.","sequencing album flow gaps fades track order"],
+ ["Mastering","Export formats that matter","WAV 24-bit for distribution and archiving, MP3/AAC for sharing, webm from this app for quick takes. Never master from an MP3 if the WAV exists. Keep an unmastered mix export for future remasters.","export wav mp3 format archive distribution"],
+ /* ---- Music / songwriting deep ---- */
+ ["Songwriting","Topline writing over a loop","Hum nonsense syllables over the chord loop until a contour sticks, then fit words to its rhythm. Record every hum; the throwaway take often holds the hook. Melody first, lyrics second, for most pop and soul.","topline melody loop hum hook writing"],
+ ["Songwriting","Chorus lift techniques","Raise melody register, open vowels, add layers and harmony, simplify rhythm, change chord rhythm. The chorus should feel like arrival even before lyrics land. Strip the pre-chorus to make the lift bigger.","chorus lift register layers hook arrangement"],
+ ["Songwriting","Bridge writing","New chords, new melody angle, stripped or doubled energy, then rebuild into final chorus. Borrowed chords and relative minor work beautifully here. A bridge that could be deleted without loss should be rewritten or cut.","bridge contrast borrowed chords final chorus"],
+ ["Genres","Steve Lacy / bedroom soul anatomy","Warm guitar or Rhodes 9th chords, swung live-feeling drums behind the beat, melodic round bass, close dry vocal with harmony stacks, tape warmth and space. Imperfection kept on purpose. Genre world Soul/R&B here is tuned for it.","steve lacy bedroom soul rhodes swing harmony"],
+ ["Genres","Midwest emo / math rock anatomy","Clean twinkle guitar, open-string drones, hammer-ons, add9 chords, odd meters, tapped riffs, emotional dynamics from whisper to shout. FACGCE tuning plus delay and chorus in this app gets close fast.","midwest emo math rock twinkle tapping odd meter"],
+ ["Recording","Comping, tuning and timing ethics","Comp best phrases, tune transparently, nudge timing only where feel breaks. Over-editing erases the human push and pull listeners connect with. Ghost covers mistakes live the same way: support, never erase.","comping tuning timing editing human feel"]);
+ if(typeof drawKB==="function")drawKB();
+})();

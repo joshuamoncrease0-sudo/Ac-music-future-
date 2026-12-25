@@ -145,6 +145,34 @@
 </section>
 
 <section id="tab-jam" class="tab">
+ <div id="songMode" aria-label="Ghost Song Mode">
+  <div class="gfHead"><div><h2>Song Mode · play WITH Ghost</h2>
+  <p class="hint">A whole song, about 3 minutes: intro → verse → chorus → bridge → final chorus → outro. You lead. Ghost accompanies, follows your tempo and chords, and covers mistakes under you — your notes are never changed or taken over.</p></div>
+  <select id="songTemplate" aria-label="Song structure">
+   <option value="pop">Pop / Soul</option><option value="rap">Rap / Trap</option>
+   <option value="emo">Emo / Skater</option><option value="soul">Slow Soul / Lo-fi</option>
+  </select></div>
+  <div class="row">
+   <select id="songLength" aria-label="Song length">
+    <option value="150">2:30</option><option value="180" selected>3:00</option><option value="210">3:30</option>
+   </select>
+   <select id="songCover" aria-label="Mistake cover strength">
+    <option value="off">Cover: off</option><option value="gentle" selected>Cover: gentle</option><option value="strong">Cover: strong</option>
+   </select>
+   <button id="songRecordToggle" class="chip sel">Record song: on</button>
+  </div>
+  <div id="songTimeline" aria-label="Song structure timeline"></div>
+  <div id="songStatus" class="qaAnswer">Pick a structure, tap Start Song, then play or sing over it on any tab. Tap a section to jump there — your call always wins.</div>
+  <div class="row gfActions">
+   <button id="songStart" class="big">Start Song</button>
+   <button id="songExport" class="chip">Export full song</button>
+   <button id="songSave" class="chip">Save song</button>
+  </div>
+  <label>Ghost accompaniment <input type="range" id="songLevel" min="0" max="100" value="70"> <span id="songLevelVal">70</span></label>
+  <details class="more"><summary>How Ghost follows you</summary>
+   <p class="hint">Score-following accompaniment, simplified for a phone: Ghost tracks your tempo from your note timing and eases the band toward you (never jerks), follows chord changes you play, ducks under busy playing, and fills silence only with your own motif. A clashing note gets harmonized underneath and resolved by step — and if you keep choosing that note, Ghost bends the key around you. Your choice wins, every time.</p>
+  </details>
+ </div>
  <h2>Jam Mode</h2>
  <p class="hint">Backing groove in your genre. Ghost chords show where the song wants to go next — play along on any tab.</p>
  <div id="jamChord">—</div><div id="jamNext">next: —</div>

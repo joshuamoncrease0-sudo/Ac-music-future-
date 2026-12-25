@@ -403,3 +403,16 @@ input[type=range]::-webkit-slider-thumb{border-radius:5px;
 .gfConfNum{font-family:"JetBrains Mono",monospace;font-size:12px;text-align:right}
 .gfActions{gap:9px;flex-wrap:wrap}
 @media(max-width:480px){.gfPath{grid-template-columns:1fr 64px 40px}.gfPathNotes{grid-column:1/-1;order:4}}
+
+/* Song Mode */
+#songMode{margin:14px 0 20px;padding:18px;border:1px solid var(--line);border-radius:18px;
+ background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 42px rgba(0,0,0,.38)}
+#songTimeline{display:flex;gap:4px;margin:14px 0;min-height:58px}
+.songSec{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;
+ padding:8px 4px;border-radius:10px;border:1px solid var(--line);cursor:pointer;
+ background:rgba(255,255,255,.025);color:var(--ink);overflow:hidden}
+.songSec span{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songSec small{font-family:"JetBrains Mono",monospace;font-size:10px;opacity:.6}
+.songSec.now{border-color:rgba(200,162,74,.65);background:rgba(200,162,74,.13);
+ box-shadow:0 0 0 1px rgba(200,162,74,.22),0 8px 22px rgba(0,0,0,.32)}
