@@ -283,6 +283,43 @@
  <h2> Live Instrument</h2>
  <p class="hint">Plug in your real guitar / sing. Mic pitch detection (Pitchy McLeod method) hears you, shows the note, Ghost harmonizes with what you actually play. Monophonic = one note at a time works best. Headphones stop feedback.</p>
  <div class="row"><button id="micToggle" class="big"> Start Listening</button></div>
+ <div id="atPanel" aria-label="Autotune">
+  <div class="row atHead">
+   <button id="atToggle" class="chip">Autotune: off</button>
+   <select id="atPreset" aria-label="Autotune preset">
+    <option value="natural">Natural · invisible</option>
+    <option value="soul" selected>Soul · warm polish</option>
+    <option value="pop">Pop · glossy</option>
+    <option value="hard">Hard · T-Pain</option>
+    <option value="robot">Robot · full snap</option>
+    <option value="custom">Custom · your settings</option>
+   </select>
+  </div>
+  <div id="atDisplay"><span id="atSung">sung —</span><span class="atArrow">→</span><span id="atFixed">in key —</span></div>
+  <div id="atDetail">Headphones on, then tap Autotune. It follows your genre key.</div>
+  <details class="more" id="atMore"><summary>Key, scale + retune controls</summary>
+   <div class="row">
+    <select id="atKey" aria-label="Autotune key"></select>
+    <select id="atScale" aria-label="Autotune scale">
+     <option value="auto">Scale · genre</option>
+     <option value="chromatic">Chromatic · every note</option>
+     <option value="major">Major</option>
+     <option value="minor">Natural minor</option>
+     <option value="majorPent">Major pentatonic</option>
+     <option value="minorPent">Minor pentatonic</option>
+     <option value="dorian">Dorian</option>
+     <option value="mixolydian">Mixolydian</option>
+     <option value="blues">Blues</option>
+    </select>
+   </div>
+   <label>Retune speed <input type="range" id="atRetune" min="0" max="100" value="55"> <span class="atVal" id="atRetuneVal"></span></label>
+   <label>Amount <input type="range" id="atAmount" min="0" max="100" value="88"> <span class="atVal" id="atAmountVal"></span></label>
+   <label>Wet mix <input type="range" id="atWet" min="0" max="100" value="92"> <span class="atVal" id="atWetVal"></span></label>
+   <label>Humanize <input type="range" id="atHuman" min="0" max="100" value="45"> <span class="atVal" id="atHumanVal"></span></label>
+   <label>Formant preserve <input type="range" id="atFormant" min="0" max="100" value="65"> <span class="atVal" id="atFormantVal"></span></label>
+   <p class="hint">Live correction hears one voice at a time. Expect roughly 60–120 ms of monitor delay on a phone (pitch detection + grain shifting) — headphones stop feedback, and hard settings snap fastest. Voice style (Soul/Rap/Rock/Scream/Choir/Pop) colors the corrected voice, and the Demo Recorder saves the corrected notes.</p>
+  </details>
+ </div>
  <div id="tunerNote">—</div>
  <div id="tunerCents">tap start, allow mic</div>
  <div id="tunerBar"><div id="tunerNeedle"></div></div>

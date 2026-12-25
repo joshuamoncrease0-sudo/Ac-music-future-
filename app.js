@@ -637,6 +637,7 @@ const VSTYLES=["Pop","Rock","Scream","Rap","Choir","Soul"];
 let vStyle="Soul";
 function voiceNote(midi){
  audio();const t=AC.currentTime;
+ if(typeof atSnapMidi==="function")midi=atSnapMidi(midi);
  const semis=+$("#vPitch").value+12*(+$("#vOct").value);
  const f=mf(midi+semis), wet=+$("#vVerb").value/100;
  const g=AC.createGain();g.gain.setValueAtTime(0,t);
@@ -809,6 +810,7 @@ function applyGenre(name){
    (name.includes("Punk")||name.includes("Pop"))?"rock":"emo";
  const ks=$("#kitSelect");if(ks)ks.value=kitName;
  const st=$("#seqTempo");if(st){st.value=G.bpm;$("#seqTempoLabel").textContent=G.bpm+" BPM";}
+ if(typeof AT!=="undefined"){AT.target=null;if(typeof atSyncUI==="function")atSyncUI();}
  if(jamOn){/* next bar picks up new genre */}
  ghostSay(pick([name+" era. I dressed for this.",name+"?? taste.","new genre, new personality. mine too."]));
 }
@@ -831,6 +833,7 @@ $("#arp").onclick=()=>{audio();const arr=currentFrets();
 $("#voiceStyles").innerHTML=VSTYLES.map(s=>`<button class="chip${s===vStyle?" sel":""}" data-vs="${s}">${s}</button>`).join("");
 $$("#voiceStyles button").forEach(b=>b.onclick=()=>{
  vStyle=b.dataset.vs;
+ if(typeof atApplyMix==="function")atApplyMix();
  $$("#voiceStyles button").forEach(x=>x.classList.toggle("sel",x===b));
  voiceNote(69);
 });
@@ -926,8 +929,299 @@ ghostHarmonize=function(midi){
  if(Math.random()<.35)ghostSay(pick(["in-key harmony. theory brain engaged ","tapped in, on scale, obviously","ghost note → "+nname(harm)+" "]));
 };
 
+/* ---------- Autotune: live pitch correction to key/scale ----------
+   Detection: Pitchy (McLeod) primary, YIN fallback (autocorrPitch).
+   Shifting: AudioWorklet granular delay-line pitch shifter (two Hann-
+   crossfaded taps) — the classic low-latency approach; ScriptProcessor
+   fallback with the same math where worklets are unavailable.
+   Formant preserve is an approximation: formant-region EQ is counter-
+   shifted against the pitch move so vowels keep their character.
+   Honest latency: detection window + grain ≈ 60-120 ms on a phone. */
+/* AT-LOGIC-START */
+const AT_SCALES={chromatic:[0,1,2,3,4,5,6,7,8,9,10,11],major:[0,2,4,5,7,9,11],
+ minor:[0,2,3,5,7,8,10],majorPent:[0,2,4,7,9],minorPent:[0,3,5,7,10],
+ dorian:[0,2,3,5,7,9,10],mixolydian:[0,2,4,5,7,9,10],blues:[0,3,5,6,7,10]};
+function atGenreRootPc(){const c=CHORDS[G.prog[0]];return c?((c.root%12)+12)%12:4;}
+function atGenrePcs(){
+ const pcs=[...new Set(genreScaleMidis().map(m=>((m%12)+12)%12))];
+ return pcs.length?pcs:[0,2,4,7,9];
+}
+function atScalePcs(key,scale){
+ if(key==="auto"&&scale==="auto")return atGenrePcs();
+ const root=key==="auto"?atGenreRootPc():(+key);
+ if(scale==="auto"){ /* genre pattern transposed to chosen root */
+   const base=atGenreRootPc();
+   return atGenrePcs().map(pc=>(pc-base+root+24)%12);
+ }
+ return (AT_SCALES[scale]||AT_SCALES.chromatic).map(iv=>(root+iv)%12);
+}
+function atNearestScaleMidi(midiFloat,pcs,prevTarget){
+ let best=null,bestDist=1e9;
+ const center=Math.round(midiFloat);
+ for(let m=center-7;m<=center+7;m++){
+   if(!pcs.includes(((m%12)+12)%12))continue;
+   let d=Math.abs(m-midiFloat);
+   if(prevTarget!==null&&m===prevTarget)d-=.06; /* hysteresis: don't flip-flop on a boundary */
+   if(d<bestDist){bestDist=d;best=m;}
+ }
+ return best===null?center:best;
+}
+function atRetuneTauMs(retune){ /* 0 natural -> 100 hard snap */
+ const t=Math.max(0,Math.min(100,retune))/100;
+ return Math.exp(Math.log(300)+(Math.log(6)-Math.log(300))*t);
+}
+function atDesiredSemis(midiFloat,slowMidi,targetMidi,amount,humanize){
+ /* output goal = target + preserved vibrato (humanize share of the
+    fast deviation from the slow pitch line); amount scales the pull */
+ const vibrato=midiFloat-slowMidi;
+ const goal=targetMidi+vibrato*(humanize/100);
+ let semis=(goal-midiFloat)*(amount/100);
+ return Math.max(-4,Math.min(4,semis));
+}
+/* AT-LOGIC-END */
+const AT_PRESETS={
+ natural:{retune:18,amount:72,wet:88,human:78,formant:80,label:"invisible polish"},
+ soul:{retune:55,amount:88,wet:92,human:45,formant:65,label:"warm soul polish"},
+ pop:{retune:74,amount:95,wet:96,human:28,formant:55,label:"glossy pop"},
+ hard:{retune:96,amount:100,wet:100,human:6,formant:35,label:"hard T-Pain snap"},
+ robot:{retune:100,amount:100,wet:100,human:0,formant:12,label:"full robot snap"}};
+const AT={on:false,preset:"soul",key:"auto",scale:"auto",retune:55,amount:88,
+ wet:92,human:45,formant:65,smoothed:0,slow:null,target:null,sung:null,
+ lastAt:0,voiced:false,nodes:null,workletReady:false,workletFailed:false};
+try{const saved=JSON.parse(localStorage.getItem("mfv-autotune")||"null");
+ if(saved)Object.assign(AT,saved,{on:false,nodes:null,smoothed:0,slow:null,target:null});
+}catch(e){}
+function atSave(){try{localStorage.setItem("mfv-autotune",JSON.stringify(
+ {preset:AT.preset,key:AT.key,scale:AT.scale,retune:AT.retune,amount:AT.amount,
+  wet:AT.wet,human:AT.human,formant:AT.formant}));}catch(e){}}
+function atKeyLabel(){
+ const root=AT.key==="auto"?atGenreRootPc():+AT.key;
+ const minor=/m(?!aj)/.test(G.prog[0]);
+ const scaleName=AT.scale==="auto"?(minor?"minor pent (genre)":"major pent (genre)"):
+   AT.scale.replace("Pent"," pent");
+ return NAMES[root]+" "+scaleName+(AT.key==="auto"?" · auto":"");
+}
+const AT_WORKLET_SRC=`
+class MFVPitchShift extends AudioWorkletProcessor{
+ constructor(){super();this.ratio=1;this.targetRatio=1;this.grain=3072;
+  this.buf=new Float32Array(32768);this.write=0;this.phase=0;
+  this.port.onmessage=e=>{if(e.data.ratio)this.targetRatio=e.data.ratio;
+   if(e.data.grain)this.grain=Math.max(1024,Math.min(6144,e.data.grain));};}
+ read(delay){const n=this.buf.length;let i=(this.write-delay)%n;if(i<0)i+=n;
+  const i0=Math.floor(i),i1=(i0+1)%n,f=i-i0;
+  return this.buf[i0]*(1-f)+this.buf[i1]*f;}
+ process(inputs,outputs){
+  const inp=inputs[0]&&inputs[0][0],out=outputs[0];
+  if(!inp||!out||!out[0])return true;
+  const n=this.buf.length;
+  for(let i=0;i<inp.length;i++){
+   this.buf[this.write]=inp[i];
+   this.ratio+=(this.targetRatio-this.ratio)*.004; /* click-free ratio glide */
+   const g=this.grain;
+   const p1=this.phase,p2=(this.phase+.5)%1;
+   const w1=Math.sin(Math.PI*p1),w2=Math.sin(Math.PI*p2);
+   const v=this.read(p1*g)*w1*w1+this.read(p2*g)*w2*w2;
+   for(let c=0;c<out.length;c++)out[c][i]=v;
+   this.phase+=(1-this.ratio)/g;
+   this.phase-=Math.floor(this.phase);
+   this.write=(this.write+1)%n;
+  }
+  return true;
+ }
+}
+registerProcessor("mfv-pitch-shift",MFVPitchShift);`;
+async function atEnsureWorklet(){
+ if(AT.workletReady)return true;
+ if(AT.workletFailed||!AC.audioWorklet)return false;
+ try{
+   const url=URL.createObjectURL(new Blob([AT_WORKLET_SRC],{type:"application/javascript"}));
+   await AC.audioWorklet.addModule(url);URL.revokeObjectURL(url);
+   AT.workletReady=true;return true;
+ }catch(e){AT.workletFailed=true;return false;}
+}
+function atStyleDrive(){
+ return vStyle==="Scream"?.85:vStyle==="Rock"?.55:vStyle==="Rap"?.3:
+   vStyle==="Pop"?.18:vStyle==="Choir"?.05:.12;
+}
+function atApplyMix(){
+ const n=AT.nodes;if(!n||!AC)return;const t=AC.currentTime;
+ const wet=AT.on?AT.wet/100:0;
+ n.wetGain.gain.setTargetAtTime(wet*.95,t,.04);
+ n.dryGain.gain.setTargetAtTime((1-wet)*.95,t,.04);
+ if(n.shifter.port)n.shifter.port.postMessage({grain:AT.retune>85?2048:AT.retune>45?3072:4096});
+ n.dryDelay.delayTime.setTargetAtTime((AT.retune>85?2048:AT.retune>45?3072:4096)/2/AC.sampleRate,t,.05);
+ const drive=atStyleDrive();
+ n.driveGain.gain.setTargetAtTime(.6+drive*1.5,t,.05);
+}
+async function atBuildChain(src){
+ atTeardownChain();
+ const input=AC.createGain();input.gain.value=1;
+ const hp=AC.createBiquadFilter();hp.type="highpass";hp.frequency.value=68;
+ const presence=AC.createBiquadFilter();presence.type="peaking";
+ presence.frequency.value=3200;presence.Q.value=.8;presence.gain.value=1.6;
+ /* formant-approx EQ pair, counter-shifted in atUpdateFormant */
+ const form1=AC.createBiquadFilter();form1.type="peaking";form1.Q.value=1.1;
+ const form2=AC.createBiquadFilter();form2.type="peaking";form2.Q.value=1.4;
+ const driveGain=AC.createGain();
+ const drive=AC.createWaveShaper();const dc=new Float32Array(512);
+ for(let i=0;i<512;i++){const x=i/256-1;dc[i]=Math.tanh(1.8*x);}
+ drive.curve=dc;drive.oversample="2x";
+ const comp=AC.createDynamicsCompressor();
+ comp.threshold.value=-14;comp.knee.value=14;comp.ratio.value=3.5;
+ comp.attack.value=.003;comp.release.value=.14;
+ const wetGain=AC.createGain(),dryGain=AC.createGain();
+ const dryDelay=AC.createDelay(.12);
+ let shifter;
+ if(await atEnsureWorklet()){
+   shifter=new AudioWorkletNode(AC,"mfv-pitch-shift",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+ }else{ /* ScriptProcessor fallback, same granular math */
+   shifter=AC.createScriptProcessor(2048,1,1);
+   const buf=new Float32Array(32768);let write=0,phase=0,ratio=1,targetRatio=1,grain=3072;
+   shifter.port={postMessage:m=>{if(m.ratio)targetRatio=m.ratio;if(m.grain)grain=m.grain;}};
+   const read=d=>{const n=buf.length;let i=(write-d)%n;if(i<0)i+=n;
+     const i0=Math.floor(i),f=i-i0;return buf[i0]*(1-f)+buf[(i0+1)%n]*f;};
+   shifter.onaudioprocess=e=>{
+     const inp=e.inputBuffer.getChannelData(0),out=e.outputBuffer.getChannelData(0);
+     for(let i=0;i<inp.length;i++){buf[write]=inp[i];
+       ratio+=(targetRatio-ratio)*.004;
+       const p2=(phase+.5)%1,w1=Math.sin(Math.PI*phase),w2=Math.sin(Math.PI*p2);
+       out[i]=read(phase*grain)*w1*w1+read(p2*grain)*w2*w2;
+       phase+=(1-ratio)/grain;phase-=Math.floor(phase);
+       write=(write+1)%buf.length;}
+   };
+ }
+ src.connect(input);
+ input.connect(hp);hp.connect(shifter);shifter.connect(form1);form1.connect(form2);
+ form2.connect(presence);presence.connect(driveGain);driveGain.connect(drive);
+ drive.connect(comp);comp.connect(wetGain);
+ input.connect(dryDelay);dryDelay.connect(dryGain);
+ const dest=channelIn("voice");
+ wetGain.connect(dest);dryGain.connect(dest);
+ AT.nodes={input,shifter,form1,form2,driveGain,wetGain,dryGain,dryDelay,src};
+ AT.smoothed=0;AT.slow=null;AT.target=null;
+ atApplyMix();atUpdateFormant(0);
+}
+function atTeardownChain(){
+ const n=AT.nodes;if(!n)return;
+ try{n.src.disconnect(n.input);}catch(e){}
+ [n.input,n.wetGain,n.dryGain].forEach(x=>{try{x.disconnect();}catch(e){}});
+ if(n.shifter.onaudioprocess)n.shifter.onaudioprocess=null;
+ AT.nodes=null;
+}
+function atUpdateFormant(semis){
+ const n=AT.nodes;if(!n||!AC)return;
+ const amt=AT.formant/100,t=AC.currentTime;
+ const counter=Math.pow(2,-semis*amt/12);
+ n.form1.frequency.setTargetAtTime(730*counter,t,.06);
+ n.form2.frequency.setTargetAtTime(1090*counter,t,.06);
+ n.form1.gain.setTargetAtTime(amt*3.2,t,.06);
+ n.form2.gain.setTargetAtTime(amt*2.4,t,.06);
+}
+function atSetRatio(semis){
+ const n=AT.nodes;if(!n)return;
+ const ratio=Math.pow(2,semis/12);
+ if(n.shifter.port)n.shifter.port.postMessage({ratio});
+ atUpdateFormant(semis);
+}
+function atDisplay(sungMidiFloat,targetMidi,correctionCents,clarity){
+ const sung=$("#atSung"),fixed=$("#atFixed"),detail=$("#atDetail");
+ if(!sung)return;
+ if(sungMidiFloat===null){
+   sung.textContent="sung —";fixed.textContent="in key —";
+   detail.textContent=AT.on?("Listening in "+atKeyLabel()+" · sing one note · headphones on"):
+     "Headphones on, then tap Autotune. It follows your genre key.";
+   return;
+ }
+ sung.textContent=nname(Math.round(sungMidiFloat));
+ fixed.textContent=nname(targetMidi);
+ const dir=correctionCents>4?"▲ +":correctionCents<-4?"▼ ":"● ";
+ detail.textContent=atKeyLabel()+" · correction "+dir+Math.round(correctionCents)+
+   " cents · "+(AT_PRESETS[AT.preset]?AT_PRESETS[AT.preset].label:"custom")+" · clarity "+Math.round(clarity*100)+"%";
+}
+function atProcessPitch(freq,clarity,rms){
+ const now=performance.now();
+ const dt=Math.min(120,Math.max(4,now-(AT.lastAt||now)));AT.lastAt=now;
+ const voiced=AT.on&&freq>55&&freq<1400&&clarity>.8&&rms>.01;
+ if(!voiced){
+   AT.voiced=false;
+   /* unvoiced (breath/consonants/silence): glide correction back to zero */
+   AT.smoothed+=(0-AT.smoothed)*(1-Math.exp(-dt/90));
+   if(Math.abs(AT.smoothed)<.002)AT.smoothed=0;
+   atSetRatio(AT.smoothed);
+   if(now-(AT.lastVoicedAt||0)>700){AT.slow=null;AT.target=null;atDisplay(null);}
+   return null;
+ }
+ AT.voiced=true;AT.lastVoicedAt=now;
+ const midiFloat=69+12*Math.log2(freq/440);
+ AT.sung=midiFloat;
+ if(AT.slow===null)AT.slow=midiFloat;
+ AT.slow+=(midiFloat-AT.slow)*(1-Math.exp(-dt/260));
+ const pcs=atScalePcs(AT.key,AT.scale);
+ const target=atNearestScaleMidi(AT.slow,pcs,AT.target);
+ AT.target=target;
+ const desired=atDesiredSemis(midiFloat,AT.slow,target,AT.amount,AT.human);
+ const tau=atRetuneTauMs(AT.retune);
+ AT.smoothed+=(desired-AT.smoothed)*(1-Math.exp(-dt/tau));
+ atSetRatio(AT.smoothed);
+ atDisplay(midiFloat,target,AT.smoothed*100,clarity);
+ return{targetMidi:target,sungMidiFloat:midiFloat,correctionCents:AT.smoothed*100};
+}
+function atSnapMidi(midi){ /* voice pads obey the same key when autotune is on */
+ if(!AT.on)return midi;
+ const target=atNearestScaleMidi(midi,atScalePcs(AT.key,AT.scale),null);
+ return Math.round(midi+(target-midi)*(AT.amount/100));
+}
+function atSyncUI(){
+ const tog=$("#atToggle");if(!tog)return;
+ tog.textContent="Autotune: "+(AT.on?"on":"off");
+ tog.classList.toggle("sel",AT.on);
+ $("#atPanel").classList.toggle("on",AT.on);
+ $("#atPreset").value=AT.preset;$("#atKey").value=AT.key;$("#atScale").value=AT.scale;
+ const set=(id,val,label)=>{$(id).value=val;$(id+"Val").textContent=label;};
+ set("#atRetune",AT.retune,AT.retune>90?"hard snap":AT.retune>65?"fast":AT.retune>35?"medium":"natural");
+ set("#atAmount",AT.amount,AT.amount+"%");
+ set("#atWet",AT.wet,AT.wet+"% wet");
+ set("#atHuman",AT.human,AT.human>65?"vibrato kept":AT.human>30?"some life":"locked");
+ set("#atFormant",AT.formant,AT.formant+"%");
+ if(!AT.voiced)atDisplay(null);
+}
+(function initAutotune(){
+ const keySel=$("#atKey");if(!keySel)return;
+ keySel.innerHTML='<option value="auto">Key · genre auto</option>'+
+   NAMES.map((n,i)=>`<option value="${i}">Key · ${n}</option>`).join("");
+ atSyncUI();
+ $("#atToggle").onclick=async()=>{
+   audio();AT.on=!AT.on;atSyncUI();atSave();
+   if(AT.on){
+     ghostSay("autotune ON, "+atKeyLabel()+". headphones, then sing like you mean it");
+     if(!micOn)toggleMic();
+     else if(micSrc&&!AT.nodes)await atBuildChain(micSrc);
+     atApplyMix();
+   }else{
+     AT.smoothed=0;atSetRatio(0);atApplyMix();atDisplay(null);
+     ghostSay("autotune off. raw voice era.");
+   }
+ };
+ $("#atPreset").onchange=e=>{
+   AT.preset=e.target.value;
+   if(AT_PRESETS[AT.preset])Object.assign(AT,AT_PRESETS[AT.preset]);
+   delete AT.label;atSyncUI();atSave();atApplyMix();
+   ghostSay((AT_PRESETS[AT.preset]?AT_PRESETS[AT.preset].label:"custom settings")+". taste.");
+ };
+ keySel.onchange=e=>{AT.key=e.target.value;AT.target=null;atSyncUI();atSave();};
+ $("#atScale").onchange=e=>{AT.scale=e.target.value;AT.target=null;atSyncUI();atSave();};
+ [["#atRetune","retune"],["#atAmount","amount"],["#atWet","wet"],
+  ["#atHuman","human"],["#atFormant","formant"]].forEach(([id,prop])=>{
+   $(id).addEventListener("input",e=>{
+     AT[prop]=+e.target.value;AT.preset="custom";
+     atSyncUI();atSave();atApplyMix();
+   });
+ });
+})();
+
+
 /* ---------- Live instrument mic: Pitchy (McLeod) + autocorrelation fallback ---------- */
-let micOn=false,micStream=null,micRAF=null,pitchDetector=null,lastLiveNote=-1,lastLiveAt=0;
+let micOn=false,micStream=null,micRAF=null,pitchDetector=null,lastLiveNote=-1,lastLiveAt=0,micSrc=null;
 function autocorrPitch(buf,sr){
  // YIN pitch detection (fallback when Pitchy CDN unavailable)
  let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];
@@ -970,9 +1264,10 @@ function autocorrPitch(buf,sr){
 async function toggleMic(){
  const btn=$("#micToggle");
  if(micOn){micOn=false;cancelAnimationFrame(micRAF);
+   atTeardownChain();micSrc=null;
    if(micStream)micStream.getTracks().forEach(t=>t.stop());
    btn.textContent=" Start Listening";$("#tunerNote").textContent="—";
-   $("#tunerCents").textContent="mic off";return;}
+   $("#tunerCents").textContent="mic off";atDisplay(null);return;}
  if(uniOn)stopUniMic(); // one mic at a time: tuner + live share the ear
  audio();
  try{
@@ -981,22 +1276,28 @@ async function toggleMic(){
    $("#tunerCents").textContent="Mic blocked — allow microphone in browser settings, use headphones.";
    ghostSay("mic said no. check permissions, I believe in you");return;
  }
- const src=AC.createMediaStreamSource(micStream);
- const analyser=AC.createAnalyser();analyser.fftSize=4096;src.connect(analyser);
- const buf=new Float32Array(analyser.fftSize);
+ const src=AC.createMediaStreamSource(micStream);micSrc=src;
+ const analyser=AC.createAnalyser();analyser.fftSize=AT.on?2048:4096;src.connect(analyser);
+ let buf=new Float32Array(analyser.fftSize);
  if(!pitchDetector){
    try{const mod=await import("https://esm.sh/pitchy@4");
-     pitchDetector=mod.PitchDetector.forFloat32Array(analyser.fftSize);
+     pitchDetector=mod.PitchDetector.forFloat32Array(4096);
    }catch(e){pitchDetector=null;}
  }
  micOn=true;btn.textContent="⏹ Stop Listening";
+ if(AT.on)await atBuildChain(src);
  ghostSay("I'M LISTENING. play your real guitar. no pressure ");
  const loop=()=>{
    if(!micOn)return;
+   const wantFft=AT.on?2048:4096;
+   if(analyser.fftSize!==wantFft){analyser.fftSize=wantFft;buf=new Float32Array(wantFft);}
    analyser.getFloatTimeDomainData(buf);
    let freq=-1,clarity=0;
    if(pitchDetector){[freq,clarity]=pitchDetector.findPitch(buf,AC.sampleRate);}
    else{[freq,clarity]=autocorrPitch(buf,AC.sampleRate);}
+   let rmsAll=0;for(let i=0;i<buf.length;i+=4)rmsAll+=buf[i]*buf[i];
+   rmsAll=Math.sqrt(rmsAll/(buf.length/4));
+   const tuned=atProcessPitch(freq,clarity,rmsAll);
    if(freq>30&&freq<1600&&clarity>.82){
      const midiFloat=69+12*Math.log2(freq/440);
      const midi=Math.round(midiFloat),cents=Math.round((midiFloat-midi)*100);
@@ -1009,7 +1310,9 @@ async function toggleMic(){
      const now=Date.now();
      if(midi!==lastLiveNote&&now-lastLiveAt>350){
        lastLiveNote=midi;lastLiveAt=now;
-       recordNote({type:"guitar",midi,vel:.8});
+       if(tuned)recordNote({type:"voice",midi:tuned.targetMidi,vel:.85,
+         tuneCents:Math.round(tuned.correctionCents)});
+       else recordNote({type:"guitar",midi,vel:.8});
        ghostHarmonize(midi);
        const nx=ghostNextNotes(midi);
        $("#liveGhost").textContent="ghost future → "+nx.map(nname).join(" · ");
@@ -2040,6 +2343,7 @@ const KB=[
 ["Life", "Making a decision under pressure", "Name the real deadline, list options, worst case for each, and what you would advise a friend. If it is reversible, decide fast and learn. If it is permanent, slow down and get information.", "decision choice pressure advice life"],
 ["Life", "Focus and phone habits", "Put the phone in another room for deep work, single-task in 25 minute sprints, and make the good action easy: guitar out, book open, shoes by door. Environment beats willpower most days.", "focus phone distraction habits productivity"],
 ["App", "Calm layout: one thing at a time", "The redesign puts one main instrument on screen and hides secondary controls behind dropdowns and More controls menus. If a screen ever feels crowded, collapse panels and use the instrument dropdown instead of scrolling everything at once. Calm layout is a feature: it protects your focus while you play.", "layout calm crowded dropdown spacious focus overstimulated"],
+["App", "Autotune: live pitch correction", "In the Live tab, tap Autotune with headphones on. It hears one voice, snaps it to your genre key (or a key and scale you pick), and shows sung note to corrected note with the correction in cents. Retune speed runs natural to hard T-Pain snap, Amount is pull strength, Wet is blend, Humanize keeps your vibrato alive, and Formant preserve keeps vowels sounding like you instead of a chipmunk. Presets: Natural, Soul, Pop, Hard, Robot. Voice style colors the corrected voice and the Demo Recorder saves corrected notes. Expect a little monitor delay on a phone; sing one note at a time, close to the mic.", "autotune auto tune pitch correction retune t-pain vocal key scale formant humanize"],
 ["App", "Waveform and peak meter reading", "The waveform shows the shape of sound leaving the master chain, and the peak meter shows its loudest moment. Peaks that constantly pin at the top mean the mix is clipping or the limiter is working too hard. Leave a little headroom and let loud moments stand out.", "waveform meter peak clipping headroom analyser"],
 ["App", "Velocity: how hard you tap matters", "Tap position and speed shape loudness and brightness on guitar, keys, bass and drums, like hitting a real instrument harder. Soft taps should sound darker, not just quieter. Practice playing the same riff at three strengths to build real dynamics.", "velocity dynamics tap soft loud brightness"],
 ["App", "Humanize and swing toggles", "Humanize adds tiny timing and velocity variations so sequenced parts stop sounding like a grid robot. Swing delays off-beats for a laid-back pocket. Small amounts feel alive; huge amounts feel drunk, so start subtle.", "humanize swing timing groove sequencer pocket"],

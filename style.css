@@ -307,3 +307,21 @@ label{margin:16px 0}
 .qaAnswer{background:var(--inset);border:1px solid var(--line);border-radius:8px;
  padding:14px;font-size:14px;line-height:1.65;color:var(--txt);margin-bottom:14px}
 .qaAnswer .cat{font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;color:var(--acc);text-transform:uppercase}
+
+/* ---- autotune: pro vocal strip ---- */
+#atPanel{margin:18px 0;padding:16px;border-radius:8px;border:1px solid var(--line);
+ background:linear-gradient(180deg,var(--panel2),var(--panel));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 32px rgba(0,0,0,.45)}
+#atPanel.on{border-color:rgba(200,162,74,.55)}
+.atHead{align-items:center;margin:0 0 6px}
+#atToggle{font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase}
+#atPreset{flex:1;min-width:0;font-size:15px;font-weight:600;padding:12px;border-radius:8px}
+#atDisplay{display:flex;align-items:baseline;justify-content:center;gap:14px;margin:14px 0 2px;
+ font-family:var(--mono);font-size:26px;font-weight:700;color:var(--txt);text-align:center}
+#atSung{color:var(--mut)}#atFixed{color:var(--acc)}.atArrow{color:var(--dim);font-size:20px}
+#atDetail{text-align:center;font-family:var(--mono);font-size:12px;color:var(--mut);min-height:18px}
+#atMore{margin:12px 0 0}
+#atKey,#atScale{flex:1;min-width:0;font-size:14.5px;font-weight:600;padding:12px;border-radius:8px}
+#atMore label{display:flex;align-items:center;gap:10px;margin:13px 0}
+#atMore label input[type=range]{flex:1;width:auto}
+.atVal{font-family:var(--mono);font-size:11.5px;color:var(--acc);min-width:74px;text-align:right}
