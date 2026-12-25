@@ -14,7 +14,8 @@
 
 <div id="console">
  <div class="consoleTop"><span class="recDot"></span><span id="consoleLabel">MASTER BUS</span><canvas id="waveform" width="640" height="72" aria-label="Live waveform"></canvas><div id="meter"><div id="meterFill"></div></div></div>
- <div id="mixer" aria-label="Mixer channel strips">
+ <button id="mixerToggle" class="mixerToggle" aria-expanded="false">Mixer</button>
+ <div id="mixer" class="collapsed" aria-label="Mixer channel strips">
   <div class="strip"><label>MASTER</label><input type="range" id="mixMaster" min="0" max="100" value="82"><span class="db" id="dbMaster">-3 dB</span></div>
   <div class="strip"><label>REVERB</label><input type="range" id="mixVerb" min="0" max="100" value="38"><span class="db" id="dbVerb">38</span></div>
   <div class="strip"><label>DELAY</label><input type="range" id="mixDelay" min="0" max="100" value="30"><span class="db" id="dbDelay">30</span></div>
@@ -24,6 +25,11 @@
 </div>
 <main>
 <section id="tab-play" class="tab active">
+ <div class="row instPick"><label class="pickLabel" for="instSelect">Instrument</label>
+  <select id="instSelect" aria-label="Instrument">
+   <option value="guitar">Guitar</option><option value="piano">Piano</option>
+   <option value="bass">Bass</option><option value="voice">Voice</option><option value="drums">Drums</option>
+  </select></div>
  <div class="row" id="instRow">
   <button data-inst="guitar" class="chip sel">Guitar</button>
   <button data-inst="piano" class="chip">Piano</button>

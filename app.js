@@ -36,7 +36,9 @@ function audio(){
  const widthFilter=AC.createBiquadFilter();widthFilter.type="highpass";widthFilter.frequency.value=320;
  widthGain=AC.createGain();widthGain.gain.value=MIX.width*.5;
  const merge=AC.createGain();
- master.connect(glue);glue.connect(merge);
+ const tiltLo=AC.createBiquadFilter();tiltLo.type="lowshelf";tiltLo.frequency.value=140;tiltLo.gain.value=1.2;
+ const tiltHi=AC.createBiquadFilter();tiltHi.type="highshelf";tiltHi.frequency.value=7200;tiltHi.gain.value=1.6;
+ master.connect(tiltLo);tiltLo.connect(tiltHi);tiltHi.connect(glue);glue.connect(merge);
  glue.connect(widthDelay);widthDelay.connect(widthFilter);widthFilter.connect(widthGain);widthGain.connect(merge);
  merge.connect(comp);comp.connect(limiter);limiter.connect(analyser);analyser.connect(AC.destination);
  /* Richer stereo reverb: decorrelated L/R impulses, early-reflection taps, HF damping in the tail */
@@ -97,7 +99,11 @@ function pluck(midi,vel=0.8,opts={}){
  const g=AC.createGain();g.gain.value=vel*(opts.bass?0.95:0.6);
  const flt=AC.createBiquadFilter();flt.type="lowpass";
  flt.frequency.value=opts.harmonic?5200:(opts.bass?900:(G.tone==="warm"?2600:G.tone==="dark"?1800:3400+3200*vel))*(opts.palm?1-.55*palmAmt:1);
- src.connect(flt);flt.connect(g);
+ src.connect(flt);
+ /* acoustic body resonance + air, scaled down for bass */
+ const body1=AC.createBiquadFilter();body1.type="peaking";body1.frequency.value=opts.bass?90:105;body1.Q.value=1.4;body1.gain.value=opts.bass?2:3.2;
+ const body2=AC.createBiquadFilter();body2.type="peaking";body2.frequency.value=opts.bass?220:420;body2.Q.value=1.1;body2.gain.value=1.6;
+ flt.connect(body1);body1.connect(body2);body2.connect(g);
  if(G.tone==="crunch"||opts.slap){
    const ws=AC.createWaveShaper();const curve=new Float32Array(256);
    for(let i=0;i<256;i++){const x=i/128-1;curve[i]=Math.tanh(3*x);}
@@ -815,7 +821,7 @@ $("#unlock").onclick=()=>{
 };
 
 /* ---------- Tone.js enhancement layer (CDN, native fallback) ---------- */
-let toneReady=false,tonePiano=null,toneKick=null,toneHat=null,toneSnare=null,toneChorus=null;
+let toneReady=false,tonePiano=null,toneSampler=null,samplerReady=false,toneKick=null,toneHat=null,toneSnare=null,toneChorus=null;
 async function initTone(){
  if(toneReady||typeof Tone==="undefined")return;
  try{
@@ -825,6 +831,11 @@ async function initTone(){
   tonePiano=new Tone.PolySynth(Tone.Synth,{oscillator:{type:"triangle8"},
     envelope:{attack:.005,decay:.4,sustain:.25,release:2.2}});
   tonePiano.connect(toneChorus);toneChorus.connect(verbT);
+  try{ /* real sampled grand (Salamander, free) — velocity layers are in the samples */
+   toneSampler=new Tone.Sampler({urls:{A1:"A1.mp3",C2:"C2.mp3","D#2":"Ds2.mp3","F#2":"Fs2.mp3",A2:"A2.mp3",C3:"C3.mp3","D#3":"Ds3.mp3","F#3":"Fs3.mp3",A3:"A3.mp3",C4:"C4.mp3","D#4":"Ds4.mp3","F#4":"Fs4.mp3",A4:"A4.mp3",C5:"C5.mp3","D#5":"Ds5.mp3","F#5":"Fs5.mp3",A5:"A5.mp3",C6:"C6.mp3"},
+    release:2.4,baseUrl:"https://tonejs.github.io/audio/salamander/",
+    onload:()=>{samplerReady=true;}}).connect(verbT);
+  }catch(e){}
   toneKick=new Tone.MembraneSynth({pitchDecay:.04,octaves:7}).toDestination();
   toneSnare=new Tone.NoiseSynth({noise:{type:"pink"},envelope:{decay:.16}}).connect(verbT);
   toneHat=new Tone.MetalSynth({envelope:{attack:.001,decay:.06,release:.03},harmonicity:5.1}).toDestination();
@@ -834,8 +845,8 @@ async function initTone(){
 }
 const _pianoNative=pianoNote;
 pianoNote=function(midi,vel=.8,opts={}){
- if(toneReady&&tonePiano){
-   try{tonePiano.triggerAttackRelease(Tone.Frequency(midi,"midi").toNote(),(opts.sustain||sustainOn)?"1m":"2n",undefined,vel);
+ if(toneReady&&(samplerReady||tonePiano)){
+   try{(samplerReady?toneSampler:tonePiano).triggerAttackRelease(Tone.Frequency(midi,"midi").toNote(),(opts.sustain||sustainOn)?"1m":"2n",undefined,vel);
    recordNote({type:"piano",midi,vel});ghostReact(midi);return;}catch(e){}
  }
  _pianoNative(midi,vel,opts);
@@ -1498,4 +1509,44 @@ function startScope(){
  bind("#mixDelay","delay",v=>{if(delayWet)delayWet.gain.setTargetAtTime(v*.6,AC.currentTime,.03);},pct);
  bind("#mixDrive","drive",v=>{if(driveGain)driveGain.gain.setTargetAtTime(.7+v*1.6,AC.currentTime,.03);},pct);
  bind("#mixWidth","width",v=>{if(widthGain)widthGain.gain.setTargetAtTime(v*.5,AC.currentTime,.03);},pct);
+})();
+
+/* ---------- Spacious layout: dropdowns, help + advanced behind menus ---------- */
+(function declutter(){
+ const wrap=(els,label,cls)=>{
+  const list=els.filter(Boolean);if(!list.length)return;
+  const d=document.createElement("details");d.className=cls||"more";
+  const sm=document.createElement("summary");sm.textContent=label;d.appendChild(sm);
+  list[0].parentNode.insertBefore(d,list[0]);
+  list.forEach(el=>d.appendChild(el));
+ };
+ /* every hint becomes an optional "How it works" — screen stays calm */
+ $$(".hint").forEach(h=>{
+  if(h.id==="techReadout"||h.id==="liveGhost"||h.id==="uniProgress")return;
+  if(h.closest("details"))return;
+  wrap([h],"How it works","help");
+ });
+ /* guitar secondary controls */
+ const palmRow=$("#palm")?$("#palm").closest(".row"):null;
+ const palmLabel=$("#palmPressure")?$("#palmPressure").closest("label"):null;
+ wrap([palmRow,palmLabel,$("#techReadout")],"More guitar controls");
+ /* voice sliders */
+ wrap(["#vPitch","#vOct","#vVerb"].map(id=>$(id)?$(id).closest("label"):null),"Voice controls");
+ /* drum technique row */
+ wrap([$("#drumTech")],"Playing techniques");
+ /* tuner display toggle row */
+ wrap([$("#uniDisplayRow")],"Display settings");
+ /* instrument dropdown drives the existing chip wiring */
+ const sel=$("#instSelect");
+ if(sel)sel.addEventListener("change",()=>{
+  const btn=document.querySelector(`#instRow button[data-inst="${sel.value}"]`);
+  if(btn)btn.click();
+ });
+ /* mixer collapsed until asked */
+ const mt=$("#mixerToggle"),mx=$("#mixer");
+ if(mt&&mx)mt.addEventListener("click",()=>{
+  const open=mx.classList.toggle("collapsed")===false;
+  mt.setAttribute("aria-expanded",String(open));
+  mt.textContent=open?"Mixer — hide":"Mixer";
+ });
 })();
