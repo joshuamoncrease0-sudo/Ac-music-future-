@@ -182,6 +182,26 @@
 
 <section id="tab-demo" class="tab">
  <h2>Studio</h2>
+<div id="dawTransport" aria-label="Transport">
+ <button id="dawPlay" class="tpBtn" aria-label="Play">▶</button>
+ <button id="dawStop" class="tpBtn" aria-label="Stop">■</button>
+ <button id="dawRec" class="tpBtn rec" aria-label="Record">●</button>
+ <div class="tpRead"><span id="dawPos">1.1.1</span><small>BAR · BEAT</small></div>
+ <div class="tpRead"><span id="dawBpm">84</span><small>BPM</small></div>
+ <div class="tpRead"><span id="dawKey">—</span><small>KEY</small></div>
+ <button id="dawLoop" class="tpBtn small on">LOOP</button>
+</div>
+<div id="arrange" aria-label="Arrangement timeline">
+ <div class="arrRuler" id="arrRuler"></div>
+ <div id="arrTracks"></div>
+ <div id="arrPlayhead"></div>
+</div>
+<p class="hint arrHint">Arrangement — tap a track header to select it, tap a region to open its plugin window. Mute / solo like a real session.</p>
+<div id="pluginWin" class="hidden" role="dialog" aria-label="Plugin window">
+ <div class="plugHead"><span class="plugDots"><i></i><i></i><i></i></span><strong id="plugTitle">Channel</strong><button id="plugClose">✕</button></div>
+ <div id="plugBody"></div>
+</div>
+
  
  <h3 class="seqTitle">Piano Roll</h3>
  <p class="hint">Tap cells to place notes. Velocity slider sets how hard new notes hit — softer notes look dimmer. One bar, loops with the drum roll.</p>
@@ -486,9 +506,9 @@
 </section>
 </main>
 
-<div id="ghost">
+<div id="ghost" class="docked">
  <div id="ghostBubble">Sound check, then play.</div>
- <canvas id="ghostOrb" width="264" height="264" aria-label="Ghost orb — shape unique to your song. Tap to hear the ghost future."></canvas>
+ <canvas id="ghostOrb" width="264" height="264" title="Ghost — tap to expand" aria-label="Ghost orb — shape unique to your song. Tap to hear the ghost future."></canvas>
  <div id="ghostOrbLabel">Ghost orb</div>
  <div id="ghostMood" aria-live="polite">curious</div>
  <div class="row"><button id="ghostMute" class="chip small">Mute</button><button id="ghostHide" class="chip small">Hide</button></div>

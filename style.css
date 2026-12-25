@@ -475,3 +475,129 @@ input[type=range]::-webkit-slider-thumb{border-radius:5px;
 #acLyricList{list-style:none;padding:0;margin:10px 0}
 #acLyricList li{border-top:1px solid var(--line);padding:10px 2px;color:var(--txt)}
 #acLyricList .acMeta{display:block;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:3px;line-height:1.55}
+
+/* ===== FMV DAW rebuild: flat pro console (Logic/Ableton/BandLab research) =====
+   No glow, no grain, no candy radius. Flat panels, hairlines, track colors,
+   numeric mono readouts, timeline first. */
+:root{--bg:#1a1a1c;--panel:#232326;--panel2:#2a2a2e;--inset:#141416;--line:#333338;--line2:#414148;--txt:#e6e6e3;--mut:#a3a3a0;--dim:#767672;--acc:#e8a33d;--acc-dim:rgba(232,163,61,.13)}
+body{background:#1a1a1c;font-size:14px}
+body::before{display:none}
+header{background:#222225;backdrop-filter:none;box-shadow:none;border-bottom:1px solid #000;padding:8px 10px}
+.mark{background:#e8a33d;border-radius:3px;box-shadow:none;color:#1a1408}
+.wordmark{font-size:13px}.wordmark small{letter-spacing:.3em}
+select,button{background:#2e2e33;border:1px solid #45454d;border-radius:4px;box-shadow:none;padding:8px 10px}
+button:hover,select:hover{border-color:#5a5a64}
+.big{border-radius:4px;background:#2e2e33;box-shadow:none}
+.chip.sel{box-shadow:none;background:#3a3226;color:#f0b45c;border-color:#8a6a34}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.14em;margin:20px 0 8px}
+h2::after{display:none}
+details.help,details.more{border-radius:4px;background:#232326;box-shadow:none}
+details[open].help,details[open].more{border-color:#414148}
+main{max-width:720px;padding:6px 10px 0}
+#console{max-width:720px;padding:0 10px}
+.consoleTop{border-radius:4px 4px 0 0;background:#26262a;box-shadow:none;padding:8px 10px}
+#waveform{border-radius:2px;box-shadow:none;background:#101012}
+#mixer{border-radius:0 0 4px 4px}
+.mixerToggle{border-radius:0 0 4px 4px}
+#atPanel,#ghostFuture,#songMode,.anatomy,#uniGauge,#uniEditor{border-radius:4px;background:#232326;box-shadow:none}
+#gfCanvas,#atGraph,#eqCurve{border-radius:2px;box-shadow:none}
+.gfPath,.songSec{border-radius:3px}
+.qaAnswer{border-radius:4px;background:#1c1c1f}
+nav{background:#222225;backdrop-filter:none;box-shadow:none;border-top:1px solid #000}
+nav button.sel{text-shadow:none;background:#2e2e33;box-shadow:inset 0 2px 0 var(--acc);color:#f0b45c;border-radius:0}
+.drumPad,.pad{border-radius:4px;background:#2a2a2e;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+#fretboard,#bassboard,#piano{border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.rollCell{border-radius:1px}.rollCell.on{box-shadow:none;background:#e8a33d}
+#pianoRoll,#drumRoll{border-radius:2px;background:#161618}
+input[type=range]::-webkit-slider-thumb{border-radius:2px;background:linear-gradient(180deg,#6a6a72,#3a3a40);width:22px}
+#unlock{background:#e8a33d;border-radius:3px}
+
+/* transport */
+#dawTransport{display:flex;align-items:center;gap:6px;background:#26262a;border:1px solid #000;
+ border-bottom:none;padding:7px 8px;border-radius:4px 4px 0 0;margin-top:10px}
+.tpBtn{width:42px;height:36px;font-size:14px;border-radius:3px;background:#333338}
+.tpBtn.rec{color:#e0524d}.tpBtn.small{width:auto;font-family:var(--mono);font-size:10px;letter-spacing:.12em}
+.tpBtn.on{color:#f0b45c;border-color:#8a6a34;background:#3a3226}
+.tpRead{background:#101012;border:1px solid #333338;border-radius:3px;padding:3px 9px;text-align:center;min-width:58px}
+.tpRead span{font-family:var(--mono);font-size:15px;font-weight:700;color:#f0b45c;display:block;line-height:1.1}
+.tpRead small{font-family:var(--mono);font-size:8px;letter-spacing:.22em;color:var(--dim)}
+
+/* arrangement timeline */
+#arrange{position:relative;background:#1c1c1f;border:1px solid #000;overflow-x:auto;overflow-y:hidden}
+.arrRuler{display:grid;grid-template-columns:104px repeat(16,44px);background:#26262a;border-bottom:1px solid #000;
+ font-family:var(--mono);font-size:9.5px;color:var(--dim)}
+.arrRuler div{padding:4px 0 4px 5px;border-left:1px solid #333338}
+.arrRuler div:first-child{border-left:none}
+.arrTrack{display:grid;grid-template-columns:104px 1fr;border-bottom:1px solid #2b2b30;min-height:46px}
+.trackHead{background:#26262a;border-right:1px solid #000;padding:5px 7px;cursor:pointer;position:sticky;left:0;z-index:3}
+.trackHead .tName{font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.trackHead .tDot{width:8px;height:8px;border-radius:2px;flex:none}
+.trackHead .tBtns{display:flex;gap:4px;margin-top:4px}
+.trackHead .tBtns button{padding:1px 7px;font-family:var(--mono);font-size:9.5px;border-radius:2px;background:#333338}
+.trackHead .tBtns button.onM{background:#e8a33d;color:#1a1408;font-weight:700}
+.trackHead .tBtns button.onS{background:#7fb069;color:#10160c;font-weight:700}
+.arrTrack.sel .trackHead{background:#33302a;box-shadow:inset 3px 0 0 var(--acc)}
+.arrLane{position:relative;background:repeating-linear-gradient(90deg,transparent 0 43px,#2b2b30 43px 44px),#1c1c1f;min-width:704px}
+.arrTrack:nth-child(even) .arrLane{background-color:#1e1e21}
+.region{position:absolute;top:5px;bottom:5px;border-radius:3px;padding:3px 7px;font-size:10.5px;font-weight:600;
+ color:#141416;cursor:pointer;overflow:hidden;white-space:nowrap;border:1px solid rgba(0,0,0,.45)}
+.region small{display:block;font-family:var(--mono);font-size:8.5px;font-weight:400;opacity:.75}
+.region.muted{opacity:.32;filter:grayscale(.7)}
+#arrPlayhead{position:absolute;top:0;bottom:0;width:2px;background:#e8e6e3;left:104px;z-index:4;pointer-events:none;
+ box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+#arrPlayhead::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:7px solid #e8e6e3}
+.arrHint{margin:6px 2px 0;font-size:11.5px}
+
+/* plugin window (bottom sheet, timeline stays visible) */
+#pluginWin{position:sticky;bottom:64px;z-index:8;margin-top:10px;background:#2a2a2e;border:1px solid #000;
+ border-radius:6px;box-shadow:0 -12px 36px rgba(0,0,0,.6);overflow:hidden}
+.plugHead{display:flex;align-items:center;gap:10px;background:#333338;padding:8px 10px;border-bottom:1px solid #000}
+.plugHead strong{flex:1;font-size:13px;letter-spacing:.04em}
+.plugDots{display:flex;gap:5px}.plugDots i{width:10px;height:10px;border-radius:50%;background:#55555e}
+.plugDots i:first-child{background:#e0524d}.plugDots i:nth-child(2){background:#e8a33d}.plugDots i:nth-child(3){background:#7fb069}
+#plugClose{padding:2px 9px;border-radius:3px}
+#plugBody{padding:12px}
+.plugChain{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.plugChain button{font-family:var(--mono);font-size:11px;padding:8px 10px;border-radius:3px}
+.plugChain button.on{color:#f0b45c;border-color:#8a6a34;background:#3a3226}
+.plugChain .arrow{align-self:center;color:var(--dim);font-size:11px}
+
+/* Ghost docked: tiny corner orb, never in the way */
+#ghost{right:8px;bottom:70px;animation:none;filter:none;opacity:1}
+#ghost.docked #ghostBubble,#ghost.docked #ghostOrbLabel,#ghost.docked #ghostMood,
+#ghost.docked #ghostSoul,#ghost.docked .row{display:none!important}
+#ghost.docked #ghostOrb{width:48px;height:48px;cursor:pointer;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+#ghost:not(.docked){background:rgba(35,35,38,.97);border:1px solid #45454d;border-radius:8px;padding:10px;width:190px;
+ box-shadow:0 18px 44px rgba(0,0,0,.65)}
+#ghost:not(.docked) #ghostOrb{width:96px;height:96px;cursor:pointer}
+#ghostBubble{border-radius:4px;max-width:170px}
+#ghostSoul{border-radius:4px;max-width:170px}
+#ghostShow{bottom:70px;border-radius:20px;padding:8px 14px}
+
+/* ===== Guitar 10x ===== */
+#fretboard{padding:10px 8px 4px;touch-action:none}
+#fretboard .string{margin:0;height:52px;align-items:stretch}
+#fretboard .sname{align-self:center;width:16px}
+#fretboard .fret{height:auto;border-radius:0}
+#fretboard .fret::before{height:var(--sw,2px);transition:transform .05s}
+#fretboard .string.ringing .fret::before{transform:translateY(calc(-50% + var(--vib,0px)));
+ filter:brightness(1.5);box-shadow:0 0 7px rgba(232,220,190,.55)}
+#fretboard .fret.fingered{background:rgba(232,163,61,.13)}
+#fretboard .fret .dot{width:34px;height:34px;font-size:14px;background:radial-gradient(circle at 38% 32%,#f4d488,#e8a33d 62%,#9a6c24)}
+#fretboard .fret.mutedString{opacity:.38}
+#fretboard .inlay{position:absolute;inset:0;margin:auto;width:9px;height:9px;border-radius:50%;
+ background:rgba(232,228,220,.35)}
+.fretNums{display:flex;margin:3px 0 2px 19px;font-family:var(--mono);font-size:9px;color:var(--dim)}
+.fretNums span{text-align:center}
+#strumZone{height:216px;padding:0;position:relative;overflow:hidden;display:block;
+ background:linear-gradient(180deg,#241a10,#171008);border:1px solid #000;border-radius:4px}
+.strumLane{height:36px;position:relative;border-bottom:1px solid rgba(255,255,255,.045)}
+.strumLane::before{content:"";position:absolute;left:26px;right:8px;top:50%;height:var(--sw,2px);
+ transform:translateY(-50%);background:linear-gradient(90deg,#8a8780,#e3e0d8,#8a8780);
+ box-shadow:0 1px 3px rgba(0,0,0,.7)}
+.strumLane.ringing::before{transform:translateY(calc(-50% + var(--vib,0px)));
+ filter:brightness(1.6);box-shadow:0 0 9px rgba(232,220,190,.6)}
+.strumLane span{position:absolute;left:7px;top:50%;transform:translateY(-50%);
+ font-family:var(--mono);font-size:11px;font-weight:700;color:#c9b48c}
+.strumLabel{position:absolute;right:10px;bottom:6px;font-family:var(--mono);font-size:9px;
+ letter-spacing:.26em;color:rgba(232,228,220,.4);pointer-events:none}
