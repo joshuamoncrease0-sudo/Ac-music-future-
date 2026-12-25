@@ -448,3 +448,30 @@ input[type=range]::-webkit-slider-thumb{border-radius:5px;
 #ghostSoul .soulCheck input{width:auto;margin-top:2px;accent-color:var(--acc)}
 #songBuilder .row{flex-wrap:wrap;gap:8px}
 #sbOut{line-height:1.65}
+
+/* Ac's Music: teach Ghost his sound */
+#acMusicBox .acProfileRow{gap:8px}
+.acProfileLink{display:inline-block;text-decoration:none;padding:9px 12px;border-radius:9px;
+ border:1px solid var(--line2);color:var(--txt);
+ background:linear-gradient(180deg,var(--panel2),var(--panel))}
+.acProfileLink.sel{color:var(--acc);border-color:rgba(200,162,74,.55);background:var(--acc-dim);font-weight:700}
+#acScEmbed{width:100%;height:300px;border:1px solid var(--line);border-radius:12px;
+ background:var(--inset);box-shadow:inset 0 2px 14px rgba(0,0,0,.55)}
+#acKnownTracks{gap:8px}
+.acField{display:block;margin:13px 0}
+.acField input{display:block;width:100%;margin-top:5px;box-sizing:border-box;padding:12px;
+ border-radius:9px;border:1px solid var(--line2);background:var(--inset);color:var(--txt);font-size:14px}
+.acField input[type=file]{padding:10px}
+.acOwnCheck{display:flex;gap:8px;align-items:flex-start;line-height:1.45}
+.acOwnCheck input{margin-top:3px;accent-color:var(--acc);flex:none}
+#acMusicList{list-style:none;padding:0;margin:10px 0}
+#acMusicList li{border-top:1px solid var(--line);padding:10px 2px;color:var(--txt)}
+#acMusicList .acMeta{display:block;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:3px;line-height:1.55}
+#acMusicList a{color:var(--acc);text-decoration:none}
+.acField select,.acField textarea{display:block;width:100%;margin-top:5px;box-sizing:border-box;
+ padding:12px;border-radius:9px;border:1px solid var(--line2);background:var(--inset);
+ color:var(--txt);font-size:14px;font-family:var(--sans)}
+.acField textarea{line-height:1.55;resize:vertical;min-height:150px}
+#acLyricList{list-style:none;padding:0;margin:10px 0}
+#acLyricList li{border-top:1px solid var(--line);padding:10px 2px;color:var(--txt)}
+#acLyricList .acMeta{display:block;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:3px;line-height:1.55}

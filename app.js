@@ -4388,3 +4388,471 @@ ghostFutureObserve=function(midi,source){
    :"plan built. your words, your song — I just hold the map. start with the hook");
  });
 })();
+
+/* ================================================================
+   AC'S MUSIC — Ghost learns from Ac's own catalog first.
+   SoundCloud profile embed/link + known tracks, paste-link saver,
+   and local WebAudio analysis of Ac's OWN uploaded audio
+   (tempo / key / energy approx, on-device only). No downloading
+   or copying other artists' audio, no copyrighted lyrics.
+   Lyrics: per-track slots Ac fills with his OWN words; Ghost
+   learns themes / flow / rhyme locally. Titles pre-filled only —
+   lyric slots start empty and are never invented/filled by Ghost.
+   ================================================================ */
+/* AC-LOGIC-START */
+const AC_KNOWN_TRACKS=[
+ {title:"UP",source:"SoundCloud"},
+ {title:"Egg shels",source:"SoundCloud"},
+ {title:"PLUMBERMAN",source:"SoundCloud"},
+ {title:"BAKKKEND",source:"SoundCloud"},
+ {title:"PAKKKK",source:"SoundCloud"},
+ {title:"We Gone",source:"Ac catalog"},
+ {title:"finally aligned",source:"BandLab"}];
+function acSlugTitle(slug){
+ try{slug=decodeURIComponent(String(slug||""));}catch(e){}
+ return String(slug||"").replace(/[-_]+/g," ").replace(/\s+/g," ").trim();}
+function acParseMusicLink(raw){
+ const s=String(raw||"").trim();if(!s)return null;
+ let u;try{u=new URL(/^https?:\/\//i.test(s)?s:"https://"+s);}catch(e){return null;}
+ const host=u.hostname.toLowerCase().replace(/^www\./,"");
+ let source=null;
+ if(host==="soundcloud.com"||host.endsWith(".soundcloud.com"))source="SoundCloud";
+ else if(host==="bandlab.com"||host.endsWith(".bandlab.com"))source="BandLab";
+ else return null;
+ const parts=u.pathname.split("/").filter(Boolean);
+ const slug=parts.length?parts[parts.length-1]:"";
+ const isProfile=parts.length<=1;
+ return{source:source,url:u.href,slug:slug,isProfile:isProfile,
+  title:isProfile?"":acSlugTitle(slug)};}
+const AC_MAJOR_PROFILE=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+const AC_MINOR_PROFILE=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function acCorr(a,b){
+ const n=a.length,ma=a.reduce((x,y)=>x+y,0)/n,mb=b.reduce((x,y)=>x+y,0)/n;
+ let num=0,da=0,db=0;
+ for(let i=0;i<n;i++){num+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)*(a[i]-ma);db+=(b[i]-mb)*(b[i]-mb);}
+ return da&&db?num/Math.sqrt(da*db):0;}
+function acKeyFromChroma(chroma){
+ const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+ if(!chroma||chroma.length!==12||chroma.every(v=>!v))
+  return{root:null,mode:null,label:"unknown",confidence:0};
+ let best={score:-2,root:0,mode:"major"},second=-2;
+ for(let root=0;root<12;root++)for(const mode of["major","minor"]){
+  const prof=mode==="major"?AC_MAJOR_PROFILE:AC_MINOR_PROFILE;
+  const rot=chroma.map((_,i)=>chroma[(i+root)%12]);
+  const score=acCorr(rot,prof);
+  if(score>best.score){second=best.score;best={score:score,root:root,mode:mode};}
+  else if(score>second)second=score;}
+ const conf=Math.max(0,Math.min(1,(best.score-second+.25)/.75));
+ return{root:best.root,mode:best.mode,
+  label:names[best.root]+" "+best.mode,confidence:Math.round(conf*100)/100};}
+function acEstimateTempo(env,hopSec){
+ if(!env||env.length<32||!(hopSec>0))return{bpm:null,confidence:0};
+ const mean=env.reduce((a,b)=>a+b,0)/env.length;
+ const x=env.map(v=>Math.max(0,v-mean));
+ const minLag=Math.max(2,Math.floor(60/180/hopSec));
+ const maxLag=Math.min(x.length-2,Math.ceil(60/50/hopSec));
+ let bestLag=0,bestVal=-1;const vals={};
+ for(let lag=minLag;lag<=maxLag;lag++){
+  let s=0,n=0;
+  for(let i=0;i+lag<x.length;i++){s+=x[i]*x[i+lag];n++;}
+  s=n?s/n:0;
+  /* gentle preference for the 70-150 pocket over double/half-time */
+  const bpm=60/(lag*hopSec);
+  const pref=bpm>=70&&bpm<=150?1:bpm>=55&&bpm<=165?.92:.84;
+  vals[lag]=s*pref;
+  if(vals[lag]>bestVal){bestVal=vals[lag];bestLag=lag;}}
+ if(!bestLag||bestVal<=0)return{bpm:null,confidence:0};
+ let second=0;
+ for(const lag in vals)if(Math.abs(lag-bestLag)>2&&vals[lag]>second)second=vals[lag];
+ const bpm=Math.round(60/(bestLag*hopSec));
+ return{bpm:bpm,confidence:Math.round(Math.max(0,Math.min(1,
+  bestVal/(second||bestVal)*.62))*100)/100};}
+function acEnergyScore(a){
+ const loud=Math.max(0,Math.min(1,((a.rmsDb==null?-40:a.rmsDb)+42)/30));
+ const onsets=Math.max(0,Math.min(1,(a.onsetRate||0)/6));
+ const bright=Math.max(0,Math.min(1,((a.centroid||1200)-700)/5200));
+ const tempo=Math.max(0,Math.min(1,((a.bpm||84)-55)/115));
+ return Math.round(100*(.34*loud+.30*onsets+.18*bright+.18*tempo));}
+function acTraitsFromAnalysis(a){
+ const t={soul:0,grit:0,dream:0,bounce:0};
+ const bpm=a.bpm||84,energy=a.energy==null?50:a.energy;
+ if(bpm>=118)t.bounce+=3;else if(bpm>=96)t.bounce+=2;else if(bpm>=78)t.bounce+=1;
+ if(energy>=72)t.grit+=3;else if(energy>=55)t.grit+=2;else if(energy>=40)t.grit+=1;
+ if((a.bassRatio||0)>=.34)t.grit+=2;else if((a.bassRatio||0)>=.22)t.grit+=1;
+ if(a.mode==="minor")t.dream+=2;else if(a.mode==="major")t.soul+=1;
+ if(bpm<=92)t.soul+=2;else if(bpm<=108)t.soul+=1;
+ if((a.centroid||2000)<1900)t.dream+=2;else if((a.centroid||2000)<2800)t.soul+=1;
+ if((a.dynamicRangeDb||0)>=11)t.soul+=1;
+ if(energy<42)t.dream+=1;
+ return t;}
+const AC_THEME_WORDS={
+ love:["love","heart","baby","girl","kiss","hold","forever","beautiful","mine","yours","soulmate","wife"],
+ heartbreak:["hurt","pain","cry","tears","broke","broken","leave","left","gone","alone","lonely","miss","sorry","regret"],
+ flex:["money","bag","bands","rich","ice","chain","flex","boss","king","fly","drip","win","winning","stack","cash"],
+ hustle:["grind","hustle","work","struggle","rise","came","nothing","prove","focus","vision","goal","future","build"],
+ faith:["god","pray","prayer","blessed","blessing","heaven","angel","spirit","faith","church","grace"],
+ family:["mama","mom","mother","dad","father","family","brother","sister","home","blood"],
+ dream:["dream","dreams","sky","stars","moon","fly","float","cloud","sleep","wake","someday"],
+ healing:["heal","healing","grow","growing","peace","free","breathe","stronger","learn","change","better"],
+ party:["party","dance","turn","lit","night","club","bounce","shake","move","vibe","vibes"],
+ street:["street","streets","block","city","vallejo","bay","ride","slide","ops","real","loyal"]};
+function acSyllables(word){
+ const w=String(word||"").toLowerCase().replace(/[^a-z]/g,"");
+ if(!w)return 0;if(w.length<=3)return 1;
+ const groups=w.replace(/e$/,"").match(/[aeiouy]+/g);
+ return Math.max(1,groups?groups.length:1);}
+function acRhymeKey(word){
+ const w=String(word||"").toLowerCase().replace(/[^a-z]/g,"");
+ if(w.length<=2)return w;
+ const m=w.match(/[aeiouy][a-z]*$/);
+ return m?m[0].slice(-4):w.slice(-3);}
+function acAnalyzeLyrics(text){
+ const raw=String(text||"");
+ const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean)
+  .filter(l=>!/^\[.*\]$/.test(l));
+ const words=raw.toLowerCase().match(/[a-z']+/g)||[];
+ if(!lines.length||!words.length)
+  return{empty:true,lines:0,words:0,themes:{},topThemes:[],hookLines:[],
+   avgWordsPerLine:0,avgSyllablesPerLine:0,rhymeDensity:0,uniqueRatio:0};
+ const themes={};for(const k in AC_THEME_WORDS)themes[k]=0;
+ const wordSet=new Set(words);
+ for(const theme in AC_THEME_WORDS)
+  for(const w of AC_THEME_WORDS[theme])
+   themes[theme]+=words.filter(x=>x===w).length;
+ const topThemes=Object.keys(themes).filter(k=>themes[k]>0)
+  .sort((a,b)=>themes[b]-themes[a]).slice(0,4);
+ const lineWords=lines.map(l=>l.toLowerCase().match(/[a-z']+/g)||[]);
+ const syllPerLine=lineWords.map(ws=>ws.reduce((s,w)=>s+acSyllables(w),0));
+ const endings=lineWords.map(ws=>ws.length?acRhymeKey(ws[ws.length-1]):"");
+ let rhymed=0;
+ endings.forEach((e,i)=>{if(e&&endings.some((o,j)=>j!==i&&o===e))rhymed++;});
+ const counts={};
+ lines.forEach(l=>{const k=l.toLowerCase().replace(/\s+/g," ");
+  counts[k]=(counts[k]||0)+1;});
+ const hookLines=Object.keys(counts).filter(k=>counts[k]>=2)
+  .sort((a,b)=>counts[b]-counts[a]).slice(0,3)
+  .map(k=>({line:k,count:counts[k]}));
+ return{empty:false,lines:lines.length,words:words.length,
+  avgWordsPerLine:Math.round(words.length/lines.length*10)/10,
+  avgSyllablesPerLine:Math.round(
+   syllPerLine.reduce((a,b)=>a+b,0)/lines.length*10)/10,
+  rhymeDensity:Math.round(rhymed/lines.length*100)/100,
+  uniqueRatio:Math.round(wordSet.size/words.length*100)/100,
+  themes:themes,topThemes:topThemes,hookLines:hookLines};}
+function acTraitsFromLyrics(stats){
+ const t={soul:0,grit:0,dream:0,bounce:0};
+ if(!stats||stats.empty)return t;
+ const th=stats.themes||{};
+ t.soul+=Math.min(3,(th.love||0)+(th.faith||0)+(th.family||0)>2?2:
+  (th.love||0)+(th.faith||0)+(th.family||0));
+ t.dream+=Math.min(3,((th.dream||0)+(th.heartbreak||0)+(th.healing||0))>2?2:
+  (th.dream||0)+(th.heartbreak||0)+(th.healing||0));
+ t.grit+=Math.min(3,((th.flex||0)+(th.hustle||0)+(th.street||0))>2?2:
+  (th.flex||0)+(th.hustle||0)+(th.street||0));
+ t.bounce+=Math.min(2,th.party||0);
+ if(stats.rhymeDensity>=.55)t.grit+=1;
+ if(stats.avgSyllablesPerLine>=13)t.bounce+=1;
+ return t;}
+/* AC-LOGIC-END */
+
+const AC_PROFILE_KEY="mfv-ac-music-profile";
+const AC_LYRICS_KEY="mfv-ac-lyrics";
+function acLoadJSON(key,fallback){
+ try{const v=JSON.parse(localStorage.getItem(key)||"null");
+  return v==null?fallback:v;}catch(e){return fallback;}}
+function acSaveJSON(key,value){
+ try{localStorage.setItem(key,JSON.stringify(value));}catch(e){}}
+function acEsc(s){return String(s==null?"":s).replace(/[&<>"']/g,
+ c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function acProfile(){
+ const p=acLoadJSON(AC_PROFILE_KEY,{tracks:[],updatedAt:0});
+ if(!Array.isArray(p.tracks))p.tracks=[];
+ return p;}
+function acLyricsStore(){
+ const s=acLoadJSON(AC_LYRICS_KEY,{});
+ return s&&typeof s==="object"&&!Array.isArray(s)?s:{};}
+function acTeachTraits(weights,times){
+ if(typeof GHOST_TRAITS==="undefined")return;
+ const n=times||1;
+ for(const k of["soul","grit","dream","bounce"])
+  GHOST_TRAITS[k]+=(weights[k]||0)*n;
+ if(typeof ghostTraitsSave==="function")ghostTraitsSave();
+ if(typeof ghostTraitsRender==="function")ghostTraitsRender();}
+function acAnalysisText(a){
+ if(!a)return"link saved — upload the audio file for tempo/key/energy";
+ return (a.bpm?a.bpm+" BPM":"tempo ?")+" · "+(a.keyLabel||"key ?")+
+  " · energy "+a.energy+"/100 · "+a.durationSec+"s"+
+  (a.bassRatio!=null?" · bass "+Math.round(a.bassRatio*100)+"%":"");}
+function acRenderProfile(){
+ const p=acProfile(),list=$("#acMusicList"),sum=$("#acMusicProfile");
+ if(!list||!sum)return;
+ const analyzed=p.tracks.filter(t=>t.analysis);
+ if(!p.tracks.length){
+  sum.textContent="Ghost has not learned from your catalog yet. Your SoundCloud is linked above — upload a track file and she starts with your sound, not the algorithm's.";
+  list.innerHTML="";return;}
+ const bpms=analyzed.map(t=>t.analysis.bpm).filter(Boolean);
+ const keys=analyzed.map(t=>t.analysis.keyLabel).filter(Boolean);
+ sum.textContent="Ghost learned from "+p.tracks.length+" of your track"+
+  (p.tracks.length===1?"":"s")+" ("+analyzed.length+" analyzed)"+
+  (bpms.length?". Your tempo pocket so far: "+
+   Math.min.apply(null,bpms)+"–"+Math.max.apply(null,bpms)+" BPM":"")+
+  (keys.length?". Keys she hears in you: "+[...new Set(keys)].join(", "):"")+
+  ". Saved on this phone only.";
+ list.innerHTML=p.tracks.slice().reverse().map(t=>
+  "<li><strong>"+acEsc(t.title)+"</strong>"+
+  (t.url?' · <a href="'+acEsc(t.url)+'" target="_blank" rel="noopener">'+
+   acEsc(t.source||"link")+"</a>":" · "+acEsc(t.source||"upload"))+
+  '<span class="acMeta">'+acEsc(acAnalysisText(t.analysis))+"</span></li>"
+ ).join("");}
+function acRenderLyrics(){
+ const store=acLyricsStore(),list=$("#acLyricList");
+ if(!list)return;
+ const titles=Object.keys(store).filter(t=>store[t]&&store[t].text);
+ if(!titles.length){list.innerHTML="";return;}
+ list.innerHTML=titles.map(title=>{
+  const s=store[title].stats||acAnalyzeLyrics(store[title].text);
+  return "<li><strong>"+acEsc(title)+"</strong>"+
+   '<span class="acMeta">'+s.lines+" lines · "+s.words+" words · "+
+   s.avgSyllablesPerLine+" syllables/line · rhyme "+
+   Math.round(s.rhymeDensity*100)+"%"+
+   (s.topThemes.length?" · themes: "+s.topThemes.join(", "):"")+
+   (s.hookLines.length?" · hook repeats ×"+s.hookLines[0].count:"")+
+   "</span></li>";}).join("");}
+function acFFT(re,im){
+ const n=re.length;
+ for(let i=1,j=0;i<n;i++){
+  let bit=n>>1;
+  for(;j&bit;bit>>=1)j^=bit;
+  j^=bit;
+  if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
+ for(let len=2;len<=n;len<<=1){
+  const ang=-2*Math.PI/len,wr=Math.cos(ang),wi=Math.sin(ang);
+  for(let i=0;i<n;i+=len){
+   let cwr=1,cwi=0;
+   for(let j=0;j<len/2;j++){
+    const ur=re[i+j],ui=im[i+j];
+    const vr=re[i+j+len/2]*cwr-im[i+j+len/2]*cwi;
+    const vi=re[i+j+len/2]*cwi+im[i+j+len/2]*cwr;
+    re[i+j]=ur+vr;im[i+j]=ui+vi;
+    re[i+j+len/2]=ur-vr;im[i+j+len/2]=ui-vi;
+    const nwr=cwr*wr-cwi*wi;cwi=cwr*wi+cwi*wr;cwr=nwr;}}}}
+async function acAnalyzeAudioFile(file){
+ const buf=await file.arrayBuffer();
+ let ctx=null,ownCtx=false;
+ if(typeof AC!=="undefined"&&AC)ctx=AC;
+ else{ctx=new (window.AudioContext||window.webkitAudioContext)();ownCtx=true;}
+ let audioBuf;
+ try{audioBuf=await ctx.decodeAudioData(buf.slice(0));}
+ finally{if(ownCtx&&ctx.close)ctx.close().catch(()=>{});}
+ const sr=audioBuf.sampleRate,duration=audioBuf.duration;
+ const chans=[];
+ for(let c=0;c<audioBuf.numberOfChannels;c++)chans.push(audioBuf.getChannelData(c));
+ const mono=i=>{let s=0;for(const ch of chans)s+=ch[i]||0;return s/chans.length;};
+ const total=audioBuf.length,analyzeSec=Math.min(duration,180);
+ const analyzeN=Math.min(total,Math.floor(analyzeSec*sr));
+ /* loudness + dynamics */
+ let sumSq=0,peak=0,count=0;
+ const stride=Math.max(1,Math.floor(analyzeN/400000));
+ for(let i=0;i<analyzeN;i+=stride){
+  const v=mono(i);sumSq+=v*v;peak=Math.max(peak,Math.abs(v));count++;}
+ const rms=Math.sqrt(sumSq/Math.max(1,count));
+ const rmsDb=20*Math.log10(rms||1e-6),peakDb=20*Math.log10(peak||1e-6);
+ /* onset envelope for tempo (time-domain energy flux) */
+ const hop=512,env=[];
+ let prevE=0;
+ for(let start=0;start+hop<analyzeN;start+=hop){
+  let e=0;for(let i=start;i<start+hop;i+=4){const v=mono(i);e+=v*v;}
+  e=Math.sqrt(e/(hop/4));
+  env.push(Math.max(0,e-prevE));prevE=e;}
+ const tempo=acEstimateTempo(env,hop/sr);
+ const envMean=env.reduce((a,b)=>a+b,0)/Math.max(1,env.length);
+ const envMax=Math.max.apply(null,env.concat([0]));
+ let onsets=0;
+ for(let i=1;i<env.length-1;i++)
+  if(env[i]>envMean*2.2&&env[i]>=env[i-1]&&env[i]>=env[i+1]&&env[i]>envMax*.12)onsets++;
+ const onsetRate=analyzeSec?onsets/analyzeSec:0;
+ /* chroma + spectrum from spaced FFT frames */
+ const frameSize=4096,chroma=new Array(12).fill(0);
+ let centSum=0,centWeight=0,bassE=0,totalE=0,frames=0;
+ const step=Math.max(frameSize,Math.floor(analyzeN/360));
+ for(let start=0;start+frameSize<analyzeN;start+=step){
+  const re=new Float64Array(frameSize),im=new Float64Array(frameSize);
+  for(let i=0;i<frameSize;i++){
+   const win=.5-.5*Math.cos(2*Math.PI*i/(frameSize-1));
+   re[i]=mono(start+i)*win;}
+  acFFT(re,im);frames++;
+  for(let bin=2;bin<frameSize/2;bin++){
+   const freq=bin*sr/frameSize;
+   if(freq<45||freq>9000)continue;
+   const mag=Math.hypot(re[bin],im[bin]);
+   const e=mag*mag;totalE+=e;
+   if(freq<160)bassE+=e;
+   centSum+=freq*mag;centWeight+=mag;
+   if(freq>=55&&freq<=4200){
+    const midi=Math.round(69+12*Math.log2(freq/440));
+    chroma[((midi%12)+12)%12]+=mag;}}}
+ const key=acKeyFromChroma(chroma);
+ const analysis={
+  durationSec:Math.round(duration*10)/10,
+  bpm:tempo.bpm,tempoConfidence:tempo.confidence,
+  keyLabel:key.label,keyRoot:key.root,mode:key.mode,
+  keyConfidence:key.confidence,
+  rmsDb:Math.round(rmsDb*10)/10,peakDb:Math.round(peakDb*10)/10,
+  dynamicRangeDb:Math.round((peakDb-rmsDb)*10)/10,
+  onsetRate:Math.round(onsetRate*100)/100,
+  centroid:centWeight?Math.round(centSum/centWeight):null,
+  bassRatio:totalE?Math.round(bassE/totalE*1000)/1000:null,
+  frames:frames};
+ analysis.energy=acEnergyScore(analysis);
+ analysis.traits=acTraitsFromAnalysis(analysis);
+ return analysis;}
+(function initAcMusic(){
+ const box=$("#acMusicBox");if(!box)return;
+ const known=$("#acKnownTracks"),titleEl=$("#acTrackTitle"),
+  linkEl=$("#acTrackLink"),fileEl=$("#acTrackFile"),
+  ownEl=$("#acOwnCheck"),status=$("#acMusicStatus");
+ const lyricSel=$("#acLyricTrack"),lyricText=$("#acLyricText"),
+  lyricFile=$("#acLyricFile"),lyricStatus=$("#acLyricStatus");
+ function setStatus(msg){if(status)status.textContent=msg;}
+ function setLyricStatus(msg){if(lyricStatus)lyricStatus.textContent=msg;}
+ function refreshLyricOptions(keep){
+  if(!lyricSel)return;
+  const titles=AC_KNOWN_TRACKS.map(t=>t.title);
+  acProfile().tracks.forEach(t=>{if(t.title&&!titles.includes(t.title))titles.push(t.title);});
+  Object.keys(acLyricsStore()).forEach(t=>{if(!titles.includes(t))titles.push(t);});
+  const current=keep||lyricSel.value;
+  lyricSel.innerHTML=titles.map(t=>
+   '<option value="'+acEsc(t)+'">'+acEsc(t)+"</option>").join("");
+  if(titles.includes(current))lyricSel.value=current;
+  loadLyricSlot();}
+ function loadLyricSlot(){
+  if(!lyricSel||!lyricText)return;
+  const entry=acLyricsStore()[lyricSel.value];
+  lyricText.value=entry&&entry.text?entry.text:"";
+  if(entry&&entry.text){
+   const s=entry.stats||acAnalyzeLyrics(entry.text);
+   setLyricStatus('"'+lyricSel.value+'" lyrics saved: '+s.lines+
+    " lines, themes "+(s.topThemes.join(", ")||"still forming")+
+    ", rhyme "+Math.round(s.rhymeDensity*100)+
+    "%. Ghost is learning your pen from your own words.");}
+  else setLyricStatus('"'+lyricSel.value+
+   '" slot is empty — paste your own lyrics for this track. Ghost will not invent them.');}
+ if(known){
+  known.innerHTML=AC_KNOWN_TRACKS.map(t=>
+   '<button class="chip" data-ac-track="'+acEsc(t.title)+
+   '" data-ac-source="'+acEsc(t.source)+'">'+acEsc(t.title)+
+   " · "+acEsc(t.source)+"</button>").join("");
+  known.addEventListener("click",e=>{
+   const btn=e.target.closest("[data-ac-track]");if(!btn)return;
+   if(titleEl)titleEl.value=btn.dataset.acTrack;
+   if(lyricSel){refreshLyricOptions(btn.dataset.acTrack);}
+   setStatus('"'+btn.dataset.acTrack+'" selected. Paste its '+
+    btn.dataset.acSource+" link, upload the audio file, or drop your lyrics in the slot below.");});}
+ const saveLink=$("#acSaveLink");
+ if(saveLink)saveLink.addEventListener("click",()=>{
+  const parsed=acParseMusicLink(linkEl?linkEl.value:"");
+  if(!parsed){setStatus("That link does not look like SoundCloud or BandLab. Paste your own track link from one of those.");return;}
+  const title=(titleEl&&titleEl.value.trim())||parsed.title||
+   (parsed.source+" profile");
+  const p=acProfile();
+  p.tracks.push({title:title,source:parsed.source,url:parsed.url,
+   analysis:null,addedAt:Date.now()});
+  p.tracks=p.tracks.slice(-50);p.updatedAt=Date.now();
+  acSaveJSON(AC_PROFILE_KEY,p);acRenderProfile();refreshLyricOptions(title);
+  setStatus('"'+title+'" saved from '+parsed.source+
+   ". Ghost knows it is yours now — upload the audio file when you want her to actually hear tempo, key and energy. Links alone are never downloaded.");
+  if(typeof soulSay==="function")
+   soulSay("saved "+title+". now upload the file and let me really hear you.");});
+ const analyzeBtn=$("#acAnalyze");
+ if(analyzeBtn)analyzeBtn.addEventListener("click",async()=>{
+  const file=fileEl&&fileEl.files&&fileEl.files[0];
+  if(!file){setStatus("Pick your audio file first — mp3, wav or m4a from your own catalog.");return;}
+  if(ownEl&&!ownEl.checked){
+   setStatus("Check the box first: Ghost only analyzes your own music, or music you have permission to analyze.");return;}
+  const title=(titleEl&&titleEl.value.trim())||
+   file.name.replace(/\.[^.]+$/,"");
+  setStatus("Ghost is listening to \""+title+
+   "\" on this phone… tempo, key, energy, bass weight.");
+  analyzeBtn.disabled=true;
+  try{
+   const analysis=await acAnalyzeAudioFile(file);
+   const parsed=linkEl?acParseMusicLink(linkEl.value):null;
+   const p=acProfile();
+   p.tracks.push({title:title,
+    source:parsed?parsed.source:"Upload",
+    url:parsed?parsed.url:"",analysis:analysis,addedAt:Date.now()});
+   p.tracks=p.tracks.slice(-50);p.updatedAt=Date.now();
+   acSaveJSON(AC_PROFILE_KEY,p);
+   acTeachTraits(analysis.traits,2);
+   acRenderProfile();refreshLyricOptions(title);
+   setStatus("Ghost learned \""+title+"\": "+acAnalysisText(analysis)+
+    ". Traits fed: soul +"+analysis.traits.soul+", grit +"+
+    analysis.traits.grit+", dream +"+analysis.traits.dream+
+    ", bounce +"+analysis.traits.bounce+
+    ". Approximate ears, exact loyalty — your file never left this phone.");
+   if(typeof soulSay==="function")
+    soulSay("okay, "+title+" is in my bones now. "+
+     (analysis.bpm?analysis.bpm+" BPM, ":"")+
+     (analysis.keyLabel||"")+" energy "+analysis.energy+
+     ". that is YOUR pocket I am learning.");}
+  catch(err){
+   setStatus("Ghost could not decode that file. Try an mp3, wav or m4a export of your track.");}
+  finally{analyzeBtn.disabled=false;}});
+ const clearBtn=$("#acClearProfile");
+ if(clearBtn)clearBtn.addEventListener("click",()=>{
+  acSaveJSON(AC_PROFILE_KEY,{tracks:[],updatedAt:Date.now()});
+  acRenderProfile();refreshLyricOptions();
+  setStatus("Learned catalog profile cleared. Your SoundCloud link and lyric slots are untouched.");});
+ if(lyricSel)lyricSel.addEventListener("change",loadLyricSlot);
+ if(lyricFile)lyricFile.addEventListener("change",async()=>{
+  const file=lyricFile.files&&lyricFile.files[0];if(!file)return;
+  try{
+   const text=await file.text();
+   if(lyricText)lyricText.value=text.slice(0,60000);
+   setLyricStatus("Loaded your lyrics file into the \""+
+    (lyricSel?lyricSel.value:"")+
+    "\" slot. Read it over, then tap Save lyrics + teach Ghost.");}
+  catch(e){setLyricStatus("Could not read that text file. Paste your lyrics instead.");}});
+ const lyricSave=$("#acLyricSave");
+ if(lyricSave)lyricSave.addEventListener("click",()=>{
+  const title=lyricSel?lyricSel.value:"";
+  const text=lyricText?lyricText.value.trim():"";
+  if(!title){setLyricStatus("Pick a track slot first.");return;}
+  if(!text){setLyricStatus("That slot is empty. Paste your own lyrics — Ghost will never invent them for you.");return;}
+  const stats=acAnalyzeLyrics(text);
+  const store=acLyricsStore();
+  store[title]={text:text.slice(0,60000),stats:stats,updatedAt:Date.now()};
+  acSaveJSON(AC_LYRICS_KEY,store);
+  acTeachTraits(acTraitsFromLyrics(stats),2);
+  acRenderLyrics();
+  setLyricStatus("Ghost learned your pen on \""+title+"\": "+
+   stats.lines+" lines, "+stats.words+" words, "+
+   stats.avgSyllablesPerLine+" syllables a line, rhyme endings "+
+   Math.round(stats.rhymeDensity*100)+"%"+
+   (stats.topThemes.length?", themes: "+stats.topThemes.join(", "):"")+
+   (stats.hookLines.length?", hook line repeats ×"+
+    stats.hookLines[0].count:"")+
+   ". Your words stay on this phone.");
+  if(typeof soulSay==="function")
+   soulSay("your words, your themes — "+
+    (stats.topThemes[0]||"real talk")+
+    " all through "+title+". I am learning how YOU write.");});
+ const lyricClear=$("#acLyricClear");
+ if(lyricClear)lyricClear.addEventListener("click",()=>{
+  const title=lyricSel?lyricSel.value:"";
+  const store=acLyricsStore();delete store[title];
+  acSaveJSON(AC_LYRICS_KEY,store);
+  if(lyricText)lyricText.value="";
+  acRenderLyrics();
+  setLyricStatus('"'+title+'" lyric slot cleared. Empty until you write it.');});
+ acRenderProfile();acRenderLyrics();refreshLyricOptions();
+ if(typeof KB!=="undefined"){
+  KB.push(
+   ["App","Ac's Music: Ghost learns your catalog",
+    "In Studio, Ac's Music links his SoundCloud (MzManDrip...... at soundcloud.com/acnoheat, embedded player) and BandLab, lists known tracks (UP, Egg shels, PLUMBERMAN, BAKKKEND, PAKKKK, We Gone, finally aligned), and lets him paste his own SoundCloud/BandLab links or upload his own audio. Uploaded files are analyzed locally with WebAudio — approximate tempo from onset autocorrelation, key from chroma, energy from loudness/onsets/brightness, bass weight — and feed Ghost traits. Files never leave the phone; links are saved, never downloaded; other artists' audio is not copied.",
+    "ac music soundcloud bandlab upload analyze tempo key energy ghost learns catalog acnoheat"],
+   ["App","Your lyrics slots: Ghost learns your pen",
+    "Each known track has a lyric slot pre-filled with the title only. Ac pastes or uploads his own lyrics (.txt) per track; Ghost analyzes themes, syllables per line (flow), rhyme-ending density and repeated hook lines locally, and folds that into her traits. Slots start empty and Ghost never invents or fills in lyrics. Lyrics stay in local storage on the phone.",
+    "lyrics slots paste upload themes flow rhyme hook ghost learns writing pen"]);
+  if(typeof drawKB==="function")drawKB();}
+})();

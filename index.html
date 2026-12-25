@@ -269,6 +269,47 @@
   </div>
   <div id="sbOut" class="qaAnswer">Tell Ghost the feeling. She has 200 years of music in her and opinions about all of it.</div>
  </details>
+ <details class="more" id="acMusicBox"><summary>Ac's Music · Teach Ghost your sound</summary>
+  <p class="hint">Ghost learns from <strong>your</strong> music first. Listen on SoundCloud, tap a known track to name an import, paste your SoundCloud / BandLab link to save it here, or upload your own audio file — she analyzes it on this phone only (tempo, key, energy) and folds it into her traits. Nothing is downloaded from other artists, and your file never leaves the phone.</p>
+  <div class="row acProfileRow">
+   <a class="chip sel acProfileLink" href="https://soundcloud.com/acnoheat" target="_blank" rel="noopener">SoundCloud · MzManDrip......</a>
+   <a class="chip acProfileLink" href="https://www.bandlab.com/mzmandrip" target="_blank" rel="noopener">BandLab · @mzmandrip</a>
+  </div>
+  <iframe id="acScEmbed" title="Ac on SoundCloud — MzManDrip......" loading="lazy" scrolling="no" frameborder="no" allow="autoplay" src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/acnoheat&amp;color=%23c8a24a&amp;auto_play=false&amp;hide_related=true&amp;show_comments=false&amp;show_user=true&amp;show_reposts=false&amp;show_teaser=false&amp;visual=false"></iframe>
+  <p class="hint">Known tracks — tap one to set the import title:</p>
+  <div class="row" id="acKnownTracks" aria-label="Ac known tracks"></div>
+  <label class="acField">Track title
+   <input id="acTrackTitle" type="text" maxlength="80" placeholder="e.g. We Gone" aria-label="Track title for import"></label>
+  <label class="acField">Your SoundCloud / BandLab link
+   <input id="acTrackLink" type="url" inputmode="url" placeholder="Paste your track link" aria-label="SoundCloud or BandLab link"></label>
+  <div class="row">
+   <button id="acSaveLink" class="chip sel">Save link for Ghost</button>
+  </div>
+  <label class="acField">Upload your own audio (mp3 / wav / m4a) for real analysis
+   <input id="acTrackFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" aria-label="Upload your own audio file"></label>
+  <label class="acOwnCheck"><input id="acOwnCheck" type="checkbox"> This is my own music, or I have permission to analyze it</label>
+  <div class="row">
+   <button id="acAnalyze" class="big">Analyze + teach Ghost</button>
+   <button id="acClearProfile" class="chip">Clear learned profile</button>
+  </div>
+  <h3 class="seqTitle">Your lyrics · teach Ghost your words</h3>
+  <p class="hint">One slot per track. Paste or upload <strong>your own</strong> lyrics — Ghost learns your themes, flow and rhyme habits from them, on this phone only. She will never invent or fill in lyrics for you; empty slots stay empty until you write them.</p>
+  <label class="acField">Lyric slot
+   <select id="acLyricTrack" aria-label="Track for lyrics"></select></label>
+  <label class="acField">Lyrics for this track
+   <textarea id="acLyricText" rows="9" placeholder="Paste your own lyrics for this track here — verse, hook, all of it. Your words only." aria-label="Your lyrics for the selected track"></textarea></label>
+  <label class="acField">…or upload a lyrics text file (.txt)
+   <input id="acLyricFile" type="file" accept=".txt,text/plain" aria-label="Upload lyrics text file"></label>
+  <div class="row">
+   <button id="acLyricSave" class="big">Save lyrics + teach Ghost</button>
+   <button id="acLyricClear" class="chip">Clear this slot</button>
+  </div>
+  <div id="acLyricStatus" class="qaAnswer">No lyrics saved yet. Pick a track, paste your words, and Ghost will learn how you write — themes, line flow, rhyme endings, hook repeats.</div>
+  <ul id="acLyricList" aria-label="Saved lyric slots"></ul>
+  <div id="acMusicStatus" class="qaAnswer">Ghost is ready. Upload one of your tracks and she will learn your tempo, key, energy and feel — approximate, on-device, yours.</div>
+  <div id="acMusicProfile" class="hint"></div>
+  <ul id="acMusicList" aria-label="Tracks Ghost has learned from"></ul>
+ </details>
  <details class="more" id="kbBox"><summary>Knowledge Base · App / Music / Anything</summary>
   <div class="row">
    <input id="kbSearch" type="search" placeholder="Search anything — tuner, ghost, budget, skate" aria-label="Search knowledge">
