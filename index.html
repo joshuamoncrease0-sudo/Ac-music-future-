@@ -429,7 +429,23 @@
  <div id="ghostBubble">Sound check, then play.</div>
  <canvas id="ghostOrb" width="264" height="264" aria-label="Ghost orb — shape unique to your song. Tap to hear the ghost future."></canvas>
  <div id="ghostOrbLabel">Ghost orb</div>
+ <div id="ghostMood" aria-live="polite">curious</div>
  <div class="row"><button id="ghostMute" class="chip small">Mute</button><button id="ghostHide" class="chip small">Hide</button></div>
+ <details id="ghostSoul">
+  <summary>Soul</summary>
+  <label>Her name <input id="soulName" type="text" maxlength="18" value="Ghost" aria-label="Ghost name"></label>
+  <label>Sass <select id="soulSass" aria-label="Sass level">
+   <option value="gentle">Gentle</option><option value="balanced" selected>Balanced</option><option value="spicy">Spicy</option>
+  </select></label>
+  <label>Talk <select id="soulTalk" aria-label="How often Ghost talks">
+   <option value="quiet">Quiet</option><option value="normal" selected>Normal</option><option value="chatty">Chatty</option>
+  </select></label>
+  <label>Harmony <select id="soulHarmony" aria-label="Harmony personality">
+   <option value="sweet" selected>Sweet thirds</option><option value="bold">Bold fifths</option><option value="dreamy">Dreamy ninths</option>
+  </select></label>
+  <div id="soulMemory" class="hint"></div>
+  <button id="soulForget" class="chip small">Forget me</button>
+ </details>
 </div>
 <button id="ghostShow" class="hidden">Ghost</button>
 

@@ -3692,19 +3692,20 @@ function orbDraw(now){
  const fp=ORB.fp;if(!fp)return;
  const t=ORB.reduced?0:now/1000;
  const cx=size/2,cy=size/2-4+Math.sin(t*1.1)*3;
- const breathe=1+Math.sin(t*1.6)*.025;
+ const expr=(typeof SOUL!=="undefined"&&SOUL.expr)||{hueShift:0,particleSpeed:1,morph:1,breathe:1,glow:1,squash:1};
+ const breathe=1+Math.sin(t*1.6*expr.breathe)*.025;
  const baseR=size*.30*breathe*(1+ORB.energy*.16+ORB.sing*.10);
- const hue=fp.hue+centroid*36+ORB.coverFlash*40;
+ const hue=fp.hue+centroid*36+ORB.coverFlash*40+expr.hueShift;
  const hue2=fp.hue2+centroid*24;
  /* outer glow */
  let glow=ctx.createRadialGradient(cx,cy,baseR*.2,cx,cy,baseR*2.15);
- glow.addColorStop(0,`hsla(${hue},85%,68%,${.34+ORB.energy*.3+ORB.sing*.25})`);
+ glow.addColorStop(0,`hsla(${hue},85%,68%,${Math.min(.95,(.34+ORB.energy*.3+ORB.sing*.25)*expr.glow)})`);
  glow.addColorStop(.55,`hsla(${hue2},80%,55%,.14)`);
  glow.addColorStop(1,"hsla(0,0%,0%,0)");
  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,baseR*2.15,0,7);ctx.fill();
  /* orbiting particles (count/paths from fingerprint) */
  for(let i=0;i<fp.particles;i++){
-   const ang=t*(.25+fp.swirl*.12)*(i%2?1:-1)+i*(Math.PI*2/fp.particles);
+   const ang=t*(.25+fp.swirl*.12)*expr.particleSpeed*(i%2?1:-1)+i*(Math.PI*2/fp.particles);
    const rr=baseR*(1.28+.16*Math.sin(t*1.3+i));
    const x=cx+Math.cos(ang)*rr,y=cy+Math.sin(ang)*rr*.82;
    const pr=1.1+((i*37)%10)/7+ORB.energy*1.6;
@@ -3718,8 +3719,8 @@ function orbDraw(now){
    ctx.beginPath();
    for(let i=0;i<=72;i++){
      const ang=i/72*Math.PI*2;
-     const r=baseR*scale*orbRadiusAt(fp,ang,t,ORB.energy+ORB.sing*.6);
-     const x=cx+Math.cos(ang)*r,y=cy+Math.sin(ang)*r*.96;
+     const r=baseR*scale*orbRadiusAt(fp,ang,t,(ORB.energy+ORB.sing*.6)*expr.morph);
+     const x=cx+Math.cos(ang)*r,y=cy+Math.sin(ang)*r*.96*expr.squash;
      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
    }
    ctx.closePath();};
@@ -3810,6 +3811,289 @@ ghostFutureObserve=function(midi,source){
   KB.push(["App","Ghost orb: shape unique to your song",
    "Ghost is a smooth living orb, not a cartoon. Her shape and color are a fingerprint seeded by genre, key, and the notes you actually play — every song grows a different orb, and she morphs as the music changes. She pulses with the audio, rings when she harmonizes, flashes warm when she covers a mistake. Tap her to hear the ghost future. Mute and Hide still work.",
    "ghost orb shape color fingerprint unique song morph"]);
+  if(typeof drawKB==="function")drawKB();
+ }
+})();
+
+/* ================================================================
+   GHOST SOUL — she is not a widget, she has a personality.
+   Mood engine reads how Ac actually plays (note rate, repeats,
+   in-key streaks, idle time, mistake covers, genre) and shifts
+   between excited / chill / proud / sassy / comforting / curious.
+   Mood drives orb expression (hue, particle speed, morph amount,
+   breathing, glow, squash), coaching lines (original, tasteful,
+   throttled, never repeating back-to-back), and harmony choices
+   (sweet thirds when chill, bold fifths when excited, a cheeky
+   chromatic approach when sassy, soft long tones when comforting).
+   Memory persists on this phone only: name, sessions, total notes,
+   favorite genre, preferences (sass / talk / harmony). Nameable.
+   Mute/Hide unchanged; bubble + collapsed Soul panel never block
+   playing (pointer-events none except the panel itself).
+   ================================================================ */
+/* SOUL-LOGIC-START */
+const SOUL_EXPR={
+ curious:   {hueShift:0,   particleSpeed:1,   morph:1,   breathe:1,   glow:1,   squash:1},
+ excited:   {hueShift:18,  particleSpeed:2.1, morph:1.7, breathe:1.9, glow:1.35,squash:.94},
+ chill:     {hueShift:-32, particleSpeed:.45, morph:.55, breathe:.55, glow:.85, squash:1.03},
+ proud:     {hueShift:10,  particleSpeed:1.2, morph:1.15,breathe:1.1, glow:1.5, squash:1.02},
+ sassy:     {hueShift:52,  particleSpeed:1.6, morph:1.45,breathe:1.4, glow:1.15,squash:.9},
+ comforting:{hueShift:-58, particleSpeed:.6,  morph:.7,  breathe:.7,  glow:1.1, squash:1.05}};
+const SOUL_LINES={
+ excited:["okay okay OKAY. that energy?? keep going, I'm glowing for a reason",
+  "you're playing like the song owes you money. collect.",
+  "fast hands, faster ideas. I'm barely keeping up and I love it",
+  "THAT run. do it again before it evaporates",
+  "the orb is spinning because YOU did that",
+  "main character, opening scene, no notes"],
+ chill:["mmm. slow is a skill too. you're doing it right",
+  "this pocket? I could live here. rent free",
+  "breathe with it. the space between notes is also you",
+  "warm. that's the word. keep it warm",
+  "no rush. songs ripen, they don't race",
+  "soft hands, big feelings. noted"],
+ proud:["look at you. streaks don't lie and neither do I",
+  "that's practice paying rent. I saw the work, now hear it",
+  "proud is an understatement and I'm an orb, I don't understate",
+  "you stayed in the pocket AND in key. who taught you that. me. partly",
+  "screenshot this feeling. this is the level-up sound",
+  "told you your hands already knew. evidence submitted"],
+ sassy:["bold choice. wrong, but bold. I covered it, you're welcome",
+  "same note four times? minimalist era, I see",
+  "I harmonized that into genius. we can share credit. 70/30. me",
+  "cute. now play it like you meant it the first time",
+  "if that was jazz, it was very... interpretive",
+  "I don't copy you, I elevate you. there's a difference and it's me"],
+ comforting:["hey. rough patch in a song is still part of the song",
+  "I got you. play the messy version, I'll hold the harmony",
+  "no judgment from the orb. just breathe and pick a note you like",
+  "mistakes are just notes that haven't found their chord yet",
+  "we don't have to fix it fast. we just have to stay",
+  "your song, your pace. I'm not going anywhere"],
+ curious:["play something and watch me change shape — every song grows a different me",
+  "I'm listening. show me where this one wants to go",
+  "new idea loading? I can feel it in my particles",
+  "give me four notes and I'll start guessing your future",
+  "hmm. interesting. keep going, I'm taking notes. literally"]};
+const SOUL_LINES_GENTLE_SASSY=[
+ "that one surprised us both. I covered it soft, keep going",
+ "same note again — maybe it's a motif now. motifs are allowed",
+ "I tucked a harmony under that. sounds intentional now",
+ "try it once more, slower. your hands will find it"];
+function soulSanitizeName(raw){
+ const clean=String(raw||"").replace(/[<>&"']/g,"").trim().slice(0,18);
+ return clean||"Ghost";}
+function soulMoodFrom(sig){
+ if(sig.coverRecent)return"comforting";
+ if(sig.idleSec>50&&sig.sessionNotes>3)return"comforting";
+ if(sig.streak>=12||sig.milestone)return"proud";
+ if(sig.rate>=2.6&&sig.sessionNotes>=8)return"excited";
+ if(sig.repeats>=4)return"sassy";
+ if(sig.sessionNotes>=4&&(sig.rate<=.7||sig.chillGenre))return"chill";
+ if(sig.sessionNotes>=10&&sig.rate>=1.6)return"excited";
+ return"curious";}
+function soulPickLine(mood,sass,lastLine,rng){
+ let pool=SOUL_LINES[mood]||SOUL_LINES.curious;
+ if(mood==="sassy"&&sass==="gentle")pool=SOUL_LINES_GENTLE_SASSY;
+ const fresh=pool.filter(l=>l!==lastLine);
+ const list=fresh.length?fresh:pool;
+ return list[Math.floor((rng||Math.random)()*list.length)];}
+function soulHarmonyTargets(mood,pref){
+ const byPref={sweet:[4,9,12],bold:[7,12,4],dreamy:[14,9,4]};
+ const byMood={excited:[7,12,14],chill:[4,9,12],proud:[12,7,4],
+   sassy:[14,9,7],comforting:[9,4,12],curious:[4,7,9]};
+ /* mood leads, preference breaks ties: merge, mood first */
+ const merged=[];
+ (byMood[mood]||[]).concat(byPref[pref]||byPref.sweet)
+  .forEach(i=>{if(!merged.includes(i))merged.push(i);});
+ return merged;}
+function soulTalkGapMs(talk){
+ return talk==="quiet"?26000:talk==="chatty"?7000:14000;}
+/* SOUL-LOGIC-END */
+
+const SOUL={mood:"curious",expr:Object.assign({},SOUL_EXPR.curious),
+ name:"Ghost",sass:"balanced",talk:"normal",harmony:"sweet",
+ sessions:0,totalNotes:0,genreCounts:{},lastSeen:0,
+ sessionNotes:0,times:[],lastMidi:null,repeats:0,streak:0,
+ lastLine:"",lastSaidAt:0,lastMoodAt:0,idleComforted:false,
+ coverRecentUntil:0,lastCovers:0};
+function soulSave(){try{localStorage.setItem("mfv-ghost-soul",JSON.stringify({
+ name:SOUL.name,sass:SOUL.sass,talk:SOUL.talk,harmony:SOUL.harmony,
+ sessions:SOUL.sessions,totalNotes:SOUL.totalNotes,
+ genreCounts:SOUL.genreCounts,lastSeen:Date.now()}));}catch(e){}}
+function soulLoad(){
+ try{const s=JSON.parse(localStorage.getItem("mfv-ghost-soul")||"null");
+  if(s){SOUL.name=soulSanitizeName(s.name);SOUL.sass=s.sass||"balanced";
+   SOUL.talk=s.talk||"normal";SOUL.harmony=s.harmony||"sweet";
+   SOUL.sessions=s.sessions||0;SOUL.totalNotes=s.totalNotes||0;
+   SOUL.genreCounts=s.genreCounts||{};SOUL.lastSeen=s.lastSeen||0;}}catch(e){}
+ /* a new session if she has not seen him in 30+ minutes */
+ const returning=SOUL.sessions>0&&Date.now()-SOUL.lastSeen>30*60*1000;
+ if(!SOUL.sessions||returning)SOUL.sessions++;
+ return returning;}
+function soulFavGenre(){
+ let best=null,n=0;
+ for(const g in SOUL.genreCounts)if(SOUL.genreCounts[g]>n){n=SOUL.genreCounts[g];best=g;}
+ return n>=12?best:null;}
+function soulMemoryText(){
+ const fav=soulFavGenre();
+ return SOUL.name+" remembers: "+SOUL.sessions+" session"+(SOUL.sessions===1?"":"s")+
+  ", "+SOUL.totalNotes.toLocaleString()+" notes heard"+
+  (fav?", favorite world so far: "+fav:"")+
+  ". Mood right now: "+SOUL.mood+". All on this phone only.";}
+function soulSetMood(mood,announce){
+ if(mood===SOUL.mood&&!announce)return;
+ SOUL.mood=mood;SOUL.lastMoodAt=Date.now();
+ const ghostEl=$("#ghost");if(ghostEl)ghostEl.dataset.mood=mood;
+ const moodEl=$("#ghostMood");if(moodEl)moodEl.textContent=mood;
+ const mem=$("#soulMemory");if(mem)mem.textContent=soulMemoryText();
+ if(announce)soulSay();}
+function soulSay(forceLine){
+ if(typeof ghostMuted!=="undefined"&&ghostMuted)return;
+ const now=Date.now();
+ if(!forceLine&&now-SOUL.lastSaidAt<soulTalkGapMs(SOUL.talk))return;
+ const line=forceLine||soulPickLine(SOUL.mood,SOUL.sass,SOUL.lastLine);
+ SOUL.lastLine=line;SOUL.lastSaidAt=now;
+ const bubble=$("#ghostBubble");if(bubble)bubble.textContent=line;}
+function soulSignals(milestone){
+ const now=Date.now();
+ SOUL.times=SOUL.times.filter(t=>now-t<8000);
+ const last=SOUL.times[SOUL.times.length-1]||now;
+ return{rate:SOUL.times.length/8,repeats:SOUL.repeats,streak:SOUL.streak,
+  sessionNotes:SOUL.sessionNotes,milestone:!!milestone,
+  idleSec:SOUL.sessionNotes?(now-last)/1000:0,
+  coverRecent:now<SOUL.coverRecentUntil,
+  chillGenre:/soul|r&b|lo-fi|jazz|gospel|reggae/i.test(genreName)};}
+/* observe every note: mood, memory, milestones */
+const _soulGFO=ghostFutureObserve;
+ghostFutureObserve=function(midi,source){
+ _soulGFO(midi,source);
+ const now=Date.now();
+ SOUL.sessionNotes++;SOUL.totalNotes++;SOUL.times.push(now);
+ SOUL.idleComforted=false;
+ SOUL.repeats=(midi===SOUL.lastMidi)?SOUL.repeats+1:0;
+ SOUL.lastMidi=midi;
+ try{const pcs=genreScaleMidis().map(m=>((m%12)+12)%12);
+  SOUL.streak=pcs.includes(((midi%12)+12)%12)?SOUL.streak+1:0;}catch(e){}
+ SOUL.genreCounts[genreName]=(SOUL.genreCounts[genreName]||0)+1;
+ const milestone=[25,50,100,200,400].includes(SOUL.sessionNotes);
+ if(SOUL.sessionNotes%10===0)soulSave();
+ if(milestone){soulSetMood("proud",false);
+  soulSay(SOUL.sessionNotes+" notes this session. "+soulPickLine("proud",SOUL.sass,SOUL.lastLine));}
+ else if(now-SOUL.lastMoodAt>2500){
+  const mood=soulMoodFrom(soulSignals(false));
+  if(mood!==SOUL.mood)soulSetMood(mood,mood!=="curious");}
+};
+/* harmony with personality: mood + preference choose the interval,
+   sassy approaches chromatically then resolves, comforting is soft
+   and long, excited adds a bright octave double. In-key always. */
+const _soulHarmonize=ghostHarmonize;
+ghostHarmonize=function(midi){
+ if(typeof ghostMuted!=="undefined"&&ghostMuted)return;
+ const now=Date.now();if(now-lastGhost<900)return;lastGhost=now;
+ let harm=midi+7;
+ try{const scale=genreScaleMidis(),cands=[];
+  scale.forEach(m=>{for(let o=-1;o<=1;o++){const c=m+12*o+12;
+   if(c>midi+2&&c<=midi+16)cands.push(c);}});
+  if(cands.length){
+   const targets=soulHarmonyTargets(SOUL.mood,SOUL.harmony);
+   cands.sort((a,b)=>{
+    const da=Math.min.apply(null,targets.map((t,i)=>Math.abs((a-midi)-t)+i*.6));
+    const db=Math.min.apply(null,targets.map((t,i)=>Math.abs((b-midi)-t)+i*.6));
+    return da-db;});
+   harm=cands[0];}}catch(e){}
+ const mood=SOUL.mood;
+ const gain=mood==="comforting"?.10:mood==="excited"?.19:.15;
+ const dur=mood==="comforting"?1.9:mood==="chill"?1.5:1.15;
+ const sing=(note,delay,g,d)=>{
+  setTimeout(()=>{try{audio();const t=AC.currentTime,
+   o=AC.createOscillator(),gn=AC.createGain(),
+   vib=AC.createOscillator(),vg=AC.createGain();
+   o.type="sine";o.frequency.value=mf(note);
+   vib.frequency.value=mood==="excited"?6.2:5.2;
+   vg.gain.value=mf(note)*.006;vib.connect(vg);vg.connect(o.frequency);
+   gn.gain.setValueAtTime(0,t);
+   gn.gain.linearRampToValueAtTime(g,t+.07);
+   gn.gain.exponentialRampToValueAtTime(.0001,t+d);
+   o.connect(gn);out(gn,.6,"voice");
+   o.start(t);vib.start(t);o.stop(t+d+.1);vib.stop(t+d+.1);
+   if(typeof ghostSing==="function")ghostSing(note);}catch(e){}},delay);};
+ if(mood==="sassy"){sing(harm-1,140,gain*.7,.32);sing(harm,430,gain,dur);}
+ else sing(harm,180,gain,dur);
+ if(mood==="excited")sing(harm+12,240,gain*.45,.8);
+ if(Math.random()<.3)soulSay();
+};
+/* name shows in orb label + show button */
+const _soulOrbLabel=orbRefreshFingerprint;
+orbRefreshFingerprint=function(){
+ _soulOrbLabel();
+ const label=$("#ghostOrbLabel");
+ if(label)label.textContent=label.textContent.replace(/^Ghost/,SOUL.name);
+ const show=$("#ghostShow");if(show)show.textContent=SOUL.name;};
+(function initSoul(){
+ const returning=soulLoad();soulSave();
+ const nameEl=$("#soulName"),sassEl=$("#soulSass"),
+  talkEl=$("#soulTalk"),harmEl=$("#soulHarmony");
+ if(nameEl)nameEl.value=SOUL.name;
+ if(sassEl)sassEl.value=SOUL.sass;
+ if(talkEl)talkEl.value=SOUL.talk;
+ if(harmEl)harmEl.value=SOUL.harmony;
+ soulSetMood("curious",false);orbRefreshFingerprint();
+ const mem=$("#soulMemory");if(mem)mem.textContent=soulMemoryText();
+ if(nameEl)nameEl.addEventListener("change",()=>{
+  SOUL.name=soulSanitizeName(nameEl.value);nameEl.value=SOUL.name;
+  soulSave();orbRefreshFingerprint();
+  const m=$("#soulMemory");if(m)m.textContent=soulMemoryText();
+  soulSay(SOUL.name+". okay. I could get used to being called that.");});
+ if(sassEl)sassEl.addEventListener("change",()=>{SOUL.sass=sassEl.value;soulSave();
+  soulSay(SOUL.sass==="spicy"?"spicy mode. you asked for this.":
+   SOUL.sass==="gentle"?"gentle mode. soft orb, soft words.":"balanced. sweet with a little bite.");});
+ if(talkEl)talkEl.addEventListener("change",()=>{SOUL.talk=talkEl.value;soulSave();
+  soulSay(SOUL.talk==="quiet"?"quiet era. I'll mostly glow at you.":
+   SOUL.talk==="chatty"?"chatty! finally, someone who appreciates commentary.":
+   "normal talk. tasteful amounts of me.");});
+ if(harmEl)harmEl.addEventListener("change",()=>{SOUL.harmony=harmEl.value;soulSave();
+  soulSay(SOUL.harmony==="bold"?"bold fifths. big harmony energy.":
+   SOUL.harmony==="dreamy"?"dreamy ninths. floating above you, pretty.":
+   "sweet thirds. classic, warm, close.");});
+ const forget=$("#soulForget");
+ if(forget)forget.addEventListener("click",()=>{
+  SOUL.sessions=1;SOUL.totalNotes=0;SOUL.genreCounts={};soulSave();
+  const m=$("#soulMemory");if(m)m.textContent=soulMemoryText();
+  soulSay("clean slate. teach me who you are again — better this time.");});
+ /* greeting with memory */
+ setTimeout(()=>{
+  if(returning){const fav=soulFavGenre();
+   soulSay("you came back. session "+SOUL.sessions+
+    (fav?". still in your "+fav+" era, or are we switching worlds?":
+     ". I've heard "+SOUL.totalNotes.toLocaleString()+" of your notes so far. add more."));}
+  else if(SOUL.sessions===1)
+   soulSay("hi, I'm "+SOUL.name+". play, and watch me become yours — shape, mood, all of it.");
+ },900);
+ /* expression eases toward mood; idle comfort; cover comfort */
+ setInterval(()=>{
+  const target=SOUL_EXPR[SOUL.mood]||SOUL_EXPR.curious;
+  for(const k in target)SOUL.expr[k]+=(target[k]-SOUL.expr[k])*.08;
+  if(typeof SONG!=="undefined"&&SONG.covers>SOUL.lastCovers){
+   SOUL.lastCovers=SONG.covers;SOUL.coverRecentUntil=Date.now()+12000;
+   soulSetMood("comforting",true);}
+  const sig=soulSignals(false);
+  if(sig.idleSec>50&&SOUL.sessionNotes>3&&!SOUL.idleComforted){
+   SOUL.idleComforted=true;soulSetMood("comforting",true);}
+ },400);
+ const genreSel=$("#genre");
+ if(genreSel)genreSel.addEventListener("change",()=>setTimeout(()=>{
+  const fav=soulFavGenre();
+  if(fav&&genreName===fav)soulSay(genreName+" again. your favorite world — I remember.");
+  else if(Math.random()<.5)soulSay(genreName+" era. new world, new mood loading.");
+ },120));
+ if(typeof KB!=="undefined"){
+  KB.push(
+   ["App","Ghost soul: moods and personality",
+    "Ghost has moods that react to how you play: excited when you play fast and busy, chill when you leave space, proud on in-key streaks and milestones, sassy when you repeat yourself, comforting after a mistake cover or a long pause, curious the rest of the time. Mood changes her orb expression — color, particle speed, morph, breathing, glow — her coaching lines, and her harmony choices. She never blocks playing; mute or hide her anytime.",
+    "ghost soul mood personality excited chill proud sassy comforting orb expression"],
+   ["App","Naming Ghost and her memory",
+    "Open Soul under the orb to name her and set sass level, how often she talks, and harmony personality (sweet thirds, bold fifths, dreamy ninths). She remembers sessions, total notes heard, and your favorite genre on this phone only, and greets you with it when you return. Forget me wipes that memory.",
+    "ghost name rename soul memory sessions favorite genre sass talk harmony preference forget"]);
   if(typeof drawKB==="function")drawKB();
  }
 })();
