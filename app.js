@@ -634,17 +634,7 @@ function singVisual(midiFloat,style="Soul",volume=.8,durMs=850){
  if(!anat.raf)anat.raf=requestAnimationFrame(anatFrame);
 }
 let ghostMouthTimer=null;
-function ghostSing(midi){
- const openEl=$("#ghostMouthOpen"),mouth=$("#ghostMouth");if(!openEl)return;
- const ry=2+Math.max(0,Math.min(1,(midi-60)/24))*5;
- let n=0;clearInterval(ghostMouthTimer);
- ghostMouthTimer=setInterval(()=>{
-   n++;const o=n%2?ry:ry*.35;
-   openEl.setAttribute("ry",o.toFixed(1));openEl.setAttribute("opacity",n>7?"0":".95");
-   if(mouth)mouth.setAttribute("opacity",n>7?"1":".25");
-   if(n>7)clearInterval(ghostMouthTimer);
- },130);
-}
+function ghostSing(midi){/* orb module replaces this */}
 
 /* ---------- Voices ---------- */
 const VSTYLES=["Pop","Rock","Scream","Rap","Choir","Soul"];
@@ -3609,4 +3599,217 @@ function songSave(){
  ["Genres","Midwest emo / math rock anatomy","Clean twinkle guitar, open-string drones, hammer-ons, add9 chords, odd meters, tapped riffs, emotional dynamics from whisper to shout. FACGCE tuning plus delay and chorus in this app gets close fast.","midwest emo math rock twinkle tapping odd meter"],
  ["Recording","Comping, tuning and timing ethics","Comp best phrases, tune transparently, nudge timing only where feel breaks. Over-editing erases the human push and pull listeners connect with. Ghost covers mistakes live the same way: support, never erase.","comping tuning timing editing human feel"]);
  if(typeof drawKB==="function")drawKB();
+})();
+
+/* ================================================================
+   GHOST ORB — no pixels, no cartoon. A smooth living orb whose
+   shape and color are a fingerprint of THIS song: seeded by genre,
+   key, and the actual notes Ac plays, so every song grows a unique
+   orb that morphs as the music changes. Canvas gradients at device
+   pixel ratio (crisp, never pixelated), audio-reactive from the
+   master analyser, harmonizes/sings with a glowing ring + inner
+   opening. Hideable/mutable exactly as before.
+   ================================================================ */
+/* ORB-LOGIC-START */
+function orbHash(str){let h=2166136261;for(let i=0;i<str.length;i++){
+  h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function orbRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296;};}
+function orbFingerprint(seedStr,rootPc){
+ const seed=orbHash(seedStr),rng=orbRng(seed);
+ const lobes=3+Math.floor(rng()*4); /* 3-6 lobes */
+ const harmonics=[];
+ for(let i=0;i<4;i++)harmonics.push({
+   freq:2+i+Math.floor(rng()*3),amp:.02+rng()*.065,phase:rng()*Math.PI*2,
+   speed:.25+rng()*.8});
+ /* key color: circle of fifths -> hue, so key changes recolor her */
+ const fifths=((rootPc*7)%12);
+ const hue=(38+fifths*30+rng()*24)%360;
+ return{seed,code:seed.toString(16).toUpperCase().padStart(8,"0").slice(0,4),
+   lobes,harmonics,hue,hue2:(hue+50+rng()*70)%360,
+   particles:14+Math.floor(rng()*18),swirl:.6+rng()*1.4,
+   core:.34+rng()*.14,ringTilt:rng()*Math.PI};}
+function orbRadiusAt(fp,angle,time,energy){
+ let r=1;
+ for(const h of fp.harmonics)
+   r+=h.amp*(0.6+energy)*Math.sin(h.freq*angle+h.phase+time*h.speed);
+ r+=.035*Math.sin(fp.lobes*angle-time*.7)*(0.5+energy);
+ return r;
+}
+/* ORB-LOGIC-END */
+
+const ORB={fp:null,targetFp:null,energy:0,sing:0,coverFlash:0,lastNote:69,
+ seedNotes:[],raf:null,lastFrame:0,reduced:false};
+try{ORB.reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){}
+function orbSeedString(){
+ const hist=(typeof GF!=="undefined"?GF.history:[]).slice(-24).join(",");
+ const songNotes=(typeof SONG!=="undefined"?SONG.notes.filter(n=>n.who==="ac").slice(-24)
+   .map(n=>n.midi).join(","):"");
+ return genreName+"|"+(G.prog[0]||"")+"|"+hist+"|"+songNotes;
+}
+function orbRefreshFingerprint(){
+ const rootPc=CHORDS[G.prog[0]]?gfPc(CHORDS[G.prog[0]].root):4;
+ ORB.targetFp=orbFingerprint(orbSeedString(),rootPc);
+ if(!ORB.fp)ORB.fp=ORB.targetFp;
+ const label=$("#ghostOrbLabel");
+ if(label)label.textContent="Ghost · "+(G.prog[0]||"")+" · #"+ORB.targetFp.code;
+}
+function orbDraw(now){
+ ORB.raf=requestAnimationFrame(orbDraw);
+ const canvas=$("#ghostOrb");if(!canvas)return;
+ const ghostEl=$("#ghost");
+ if(document.hidden||(ghostEl&&ghostEl.classList.contains("hidden")))return;
+ if(now-ORB.lastFrame<33)return; /* ~30fps, kind to battery */
+ ORB.lastFrame=now;
+ const dpr=Math.min(3,window.devicePixelRatio||1);
+ const size=132;
+ if(canvas.width!==size*dpr){canvas.width=size*dpr;canvas.height=size*dpr;
+   canvas.style.width=size+"px";canvas.style.height=size+"px";}
+ const ctx=canvas.getContext("2d");
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,size,size);
+ /* audio reactivity from master analyser */
+ let level=0,centroid=.4;
+ if(typeof analyser!=="undefined"&&analyser&&typeof AC!=="undefined"&&AC){
+   const data=new Uint8Array(analyser.frequencyBinCount);
+   analyser.getByteFrequencyData(data);
+   let sum=0,wsum=0;
+   for(let i=0;i<data.length;i+=4){sum+=data[i];wsum+=data[i]*i;}
+   level=Math.min(1,(sum/(data.length/4))/150);
+   centroid=sum?Math.min(1,(wsum/sum)/(data.length*.45)):.4;
+ }
+ ORB.energy+=(level-ORB.energy)*.18;
+ ORB.sing*=.94;ORB.coverFlash*=.92;
+ /* morph fingerprint smoothly toward target (song evolving) */
+ if(ORB.targetFp&&ORB.fp!==ORB.targetFp){
+   const a=ORB.fp,b=ORB.targetFp;
+   a.hue+=(b.hue-a.hue)*.02;a.hue2+=(b.hue2-a.hue2)*.02;
+   a.harmonics.forEach((h,i)=>{const t=b.harmonics[i];if(t){
+     h.amp+=(t.amp-h.amp)*.02;h.phase+=(t.phase-h.phase)*.01;}});
+   if(Math.abs(a.hue-b.hue)<.5)ORB.fp=b;
+ }
+ const fp=ORB.fp;if(!fp)return;
+ const t=ORB.reduced?0:now/1000;
+ const cx=size/2,cy=size/2-4+Math.sin(t*1.1)*3;
+ const breathe=1+Math.sin(t*1.6)*.025;
+ const baseR=size*.30*breathe*(1+ORB.energy*.16+ORB.sing*.10);
+ const hue=fp.hue+centroid*36+ORB.coverFlash*40;
+ const hue2=fp.hue2+centroid*24;
+ /* outer glow */
+ let glow=ctx.createRadialGradient(cx,cy,baseR*.2,cx,cy,baseR*2.15);
+ glow.addColorStop(0,`hsla(${hue},85%,68%,${.34+ORB.energy*.3+ORB.sing*.25})`);
+ glow.addColorStop(.55,`hsla(${hue2},80%,55%,.14)`);
+ glow.addColorStop(1,"hsla(0,0%,0%,0)");
+ ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,baseR*2.15,0,7);ctx.fill();
+ /* orbiting particles (count/paths from fingerprint) */
+ for(let i=0;i<fp.particles;i++){
+   const ang=t*(.25+fp.swirl*.12)*(i%2?1:-1)+i*(Math.PI*2/fp.particles);
+   const rr=baseR*(1.28+.16*Math.sin(t*1.3+i));
+   const x=cx+Math.cos(ang)*rr,y=cy+Math.sin(ang)*rr*.82;
+   const pr=1.1+((i*37)%10)/7+ORB.energy*1.6;
+   const pg=ctx.createRadialGradient(x,y,0,x,y,pr*3);
+   pg.addColorStop(0,`hsla(${(hue+i*9)%360},90%,78%,.85)`);
+   pg.addColorStop(1,"hsla(0,0%,0%,0)");
+   ctx.fillStyle=pg;ctx.beginPath();ctx.arc(x,y,pr*3,0,7);ctx.fill();
+ }
+ /* body: smooth morphing blob, layered gradients (no hard edges) */
+ const blobPath=scale=>{
+   ctx.beginPath();
+   for(let i=0;i<=72;i++){
+     const ang=i/72*Math.PI*2;
+     const r=baseR*scale*orbRadiusAt(fp,ang,t,ORB.energy+ORB.sing*.6);
+     const x=cx+Math.cos(ang)*r,y=cy+Math.sin(ang)*r*.96;
+     i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+   }
+   ctx.closePath();};
+ blobPath(1.06);
+ let rim=ctx.createRadialGradient(cx-baseR*.35,cy-baseR*.4,baseR*.1,cx,cy,baseR*1.25);
+ rim.addColorStop(0,`hsla(${hue},90%,82%,.95)`);
+ rim.addColorStop(.45,`hsla(${hue},82%,62%,.88)`);
+ rim.addColorStop(.8,`hsla(${hue2},78%,44%,.92)`);
+ rim.addColorStop(1,`hsla(${hue2},85%,30%,.96)`);
+ ctx.fillStyle=rim;ctx.fill();
+ /* inner swirl currents */
+ ctx.save();blobPath(.98);ctx.clip();
+ for(let i=0;i<3;i++){
+   ctx.beginPath();
+   const off=t*(.35+i*.17)*(i%2?-1:1)+i*2.1;
+   for(let s=0;s<=40;s++){
+     const ang=s/40*Math.PI*2;
+     const rr=baseR*(.28+i*.2+.09*Math.sin(ang*3+off));
+     const x=cx+Math.cos(ang+off*.4)*rr,y=cy+Math.sin(ang+off*.4)*rr*.9;
+     s?ctx.lineTo(x,y):ctx.moveTo(x,y);
+   }
+   ctx.strokeStyle=`hsla(${(hue2+i*36)%360},92%,${72+i*5}%,${.20+ORB.energy*.22})`;
+   ctx.lineWidth=5-i;ctx.lineCap="round";ctx.stroke();
+ }
+ /* bright core */
+ const core=ctx.createRadialGradient(cx-baseR*.18,cy-baseR*.22,0,cx,cy,baseR*fp.core*2);
+ core.addColorStop(0,`hsla(${hue},100%,92%,${.85+ORB.sing*.15})`);
+ core.addColorStop(.5,`hsla(${hue},95%,74%,.38)`);
+ core.addColorStop(1,"hsla(0,0%,0%,0)");
+ ctx.fillStyle=core;ctx.beginPath();ctx.arc(cx,cy,baseR*fp.core*2,0,7);ctx.fill();
+ /* singing opening: soft inner ellipse that opens with her harmony */
+ if(ORB.sing>.04){
+   const ow=baseR*.30,oh=baseR*.30*ORB.sing;
+   const og=ctx.createRadialGradient(cx,cy+baseR*.18,0,cx,cy+baseR*.18,ow);
+   og.addColorStop(0,`hsla(${hue2},90%,26%,${.55*ORB.sing})`);
+   og.addColorStop(1,"hsla(0,0%,0%,0)");
+   ctx.fillStyle=og;ctx.beginPath();
+   ctx.ellipse(cx,cy+baseR*.18,ow,Math.max(1.5,oh),0,0,7);ctx.fill();
+ }
+ ctx.restore();
+ /* harmony ring when she sings / covers */
+ const ringA=Math.max(ORB.sing,ORB.coverFlash);
+ if(ringA>.04){
+   ctx.save();ctx.translate(cx,cy);ctx.rotate(fp.ringTilt+t*.25);
+   ctx.beginPath();ctx.ellipse(0,0,baseR*1.34,baseR*.42,0,0,7);
+   ctx.strokeStyle=`hsla(${hue},95%,78%,${.65*ringA})`;
+   ctx.lineWidth=2.2;ctx.stroke();ctx.restore();
+ }
+ /* specular highlight */
+ const spec=ctx.createRadialGradient(cx-baseR*.38,cy-baseR*.46,0,cx-baseR*.38,cy-baseR*.46,baseR*.55);
+ spec.addColorStop(0,"rgba(255,255,255,.75)");spec.addColorStop(1,"rgba(255,255,255,0)");
+ ctx.fillStyle=spec;ctx.beginPath();ctx.arc(cx-baseR*.38,cy-baseR*.46,baseR*.55,0,7);ctx.fill();
+}
+/* singing = orb pulse/ring (replaces the old SVG mouth) */
+ghostSing=function(midi){
+ ORB.sing=1;ORB.lastNote=midi;
+ if(typeof singVisual==="function")singVisual(midi,"Ghost",.8,700);
+};
+/* every note Ac plays reshapes her a little; genre/key recolor her */
+const _orbGFO=ghostFutureObserve;
+ghostFutureObserve=function(midi,source){
+ _orbGFO(midi,source);
+ ORB.lastNote=midi;ORB.energy=Math.min(1,ORB.energy+.25);
+ orbRefreshFingerprint();
+};
+(function initOrb(){
+ orbRefreshFingerprint();
+ const canvas=$("#ghostOrb");
+ if(canvas){
+   canvas.style.pointerEvents="auto";canvas.style.cursor="pointer";
+   canvas.title="Ghost orb — tap to hear the future";
+   canvas.addEventListener("click",()=>{
+     ORB.sing=1;
+     if(typeof GF!=="undefined"&&GF.paths.length&&typeof gfHearFuture==="function")gfHearFuture(true);
+     else ghostSay("play something and watch me change shape — every song grows a different me");
+   });
+ }
+ const genreSel=$("#genre");
+ if(genreSel)genreSel.addEventListener("change",()=>setTimeout(orbRefreshFingerprint,90));
+ /* mistake-cover flash: watch song status covers via SONG.covers */
+ let lastCovers=0;
+ setInterval(()=>{
+   if(typeof SONG!=="undefined"&&SONG.covers>lastCovers){
+     lastCovers=SONG.covers;ORB.coverFlash=1;ORB.sing=Math.max(ORB.sing,.7);}
+ },400);
+ ORB.raf=requestAnimationFrame(orbDraw);
+ if(typeof KB!=="undefined"){
+  KB.push(["App","Ghost orb: shape unique to your song",
+   "Ghost is a smooth living orb, not a cartoon. Her shape and color are a fingerprint seeded by genre, key, and the notes you actually play — every song grows a different orb, and she morphs as the music changes. She pulses with the audio, rings when she harmonizes, flashes warm when she covers a mistake. Tap her to hear the ghost future. Mute and Hide still work.",
+   "ghost orb shape color fingerprint unique song morph"]);
+  if(typeof drawKB==="function")drawKB();
+ }
 })();

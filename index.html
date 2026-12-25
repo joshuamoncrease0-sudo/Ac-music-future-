@@ -427,27 +427,8 @@
 
 <div id="ghost">
  <div id="ghostBubble">Sound check, then play.</div>
- <svg viewBox="0 0 120 200" width="66" height="110" aria-label="Ghost companion">
-  <defs><linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8b0c4"/><stop offset="1" stop-color="#5b5468"/></linearGradient>
-  <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#2a2a30"/></linearGradient></defs>
-  <ellipse cx="60" cy="192" rx="30" ry="6" fill="rgba(0,0,0,.35)"/>
-  <path d="M28 38 Q20 110 34 140 L46 96 L48 40Z" fill="url(#hair)"/>
-  <path d="M92 38 Q100 110 86 140 L74 96 L72 40Z" fill="url(#hair)"/>
-  <circle cx="60" cy="42" r="26" fill="#e8ddd6"/>
-  <path d="M34 40 Q36 12 60 12 Q84 12 86 40 Q74 26 60 28 Q46 26 34 40Z" fill="url(#hair)"/>
-  <circle cx="50" cy="44" r="3.4" fill="#111"/><circle cx="70" cy="44" r="3.4" fill="#111"/>
-  <circle cx="51.2" cy="42.8" r="1.1" fill="#fff"/><circle cx="71.2" cy="42.8" r="1.1" fill="#fff"/>
-  <ellipse cx="43" cy="52" rx="5" ry="3" fill="#c9a39a" opacity=".8"/><ellipse cx="77" cy="52" rx="5" ry="3" fill="#c9a39a" opacity=".8"/>
-  <ellipse id="ghostMouthOpen" cx="60" cy="57" rx="5" ry="1" fill="#881337" opacity="0"/>
-  <path id="ghostMouth" d="M54 55 Q60 60 66 55" stroke="#8a5a52" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-  <path d="M44 72 L76 72 L86 132 L34 132Z" fill="url(#dress)"/>
-  <path d="M44 78 L24 108" stroke="#e8ddd6" stroke-width="9" stroke-linecap="round"/>
-  <path d="M76 78 L96 104" stroke="#e8ddd6" stroke-width="9" stroke-linecap="round"/>
-  <g transform="rotate(-24 60 118)"><ellipse cx="48" cy="124" rx="20" ry="15" fill="#6b4a2f"/><ellipse cx="48" cy="124" rx="8" ry="6" fill="#451a03"/><rect x="62" y="118" width="44" height="7" rx="3" fill="#4a3421"/></g>
-  <path d="M50 132 L46 176" stroke="#e8ddd6" stroke-width="10" stroke-linecap="round"/>
-  <path d="M70 132 L74 176" stroke="#e8ddd6" stroke-width="10" stroke-linecap="round"/>
-  <ellipse cx="44" cy="180" rx="9" ry="5" fill="#111"/><ellipse cx="76" cy="180" rx="9" ry="5" fill="#111"/>
- </svg>
+ <canvas id="ghostOrb" width="264" height="264" aria-label="Ghost orb — shape unique to your song. Tap to hear the ghost future."></canvas>
+ <div id="ghostOrbLabel">Ghost orb</div>
  <div class="row"><button id="ghostMute" class="chip small">Mute</button><button id="ghostHide" class="chip small">Hide</button></div>
 </div>
 <button id="ghostShow" class="hidden">Ghost</button>
