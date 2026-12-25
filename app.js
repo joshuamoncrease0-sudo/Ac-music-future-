@@ -16,7 +16,7 @@ const GENRES={
 let genreName="Midwest Emo", G=GENRES[genreName];
 
 /* ---------- Audio core ---------- */
-let AC=null,master,verb,verbGain,delaySend,delayWet,ampIn,ampOn=true,analyser,widthGain,driveGain;
+let AC=null,master,verb,verbGain,delaySend,delayWet,ampIn,ampOn=true,analyser,widthGain,driveGain,fxIn,fxOut;
 const MIX={master:.82,verb:.38,delay:.30,drive:.45,width:.40};
 function audio(){
  if(AC){if(AC.state==="suspended")AC.resume();return AC;}
@@ -38,7 +38,10 @@ function audio(){
  const merge=AC.createGain();
  const tiltLo=AC.createBiquadFilter();tiltLo.type="lowshelf";tiltLo.frequency.value=140;tiltLo.gain.value=1.2;
  const tiltHi=AC.createBiquadFilter();tiltHi.type="highshelf";tiltHi.frequency.value=7200;tiltHi.gain.value=1.6;
- master.connect(tiltLo);tiltLo.connect(tiltHi);tiltHi.connect(glue);glue.connect(merge);
+ master.connect(tiltLo);tiltLo.connect(tiltHi);
+ fxIn=AC.createGain();fxOut=AC.createGain();
+ tiltHi.connect(fxIn);fxIn.connect(fxOut);fxOut.connect(glue);glue.connect(merge);
+ buildFx();
  glue.connect(widthDelay);widthDelay.connect(widthFilter);widthFilter.connect(widthGain);widthGain.connect(merge);
  merge.connect(comp);comp.connect(limiter);limiter.connect(analyser);analyser.connect(AC.destination);
  /* Richer stereo reverb: decorrelated L/R impulses, early-reflection taps, HF damping in the tail */
@@ -75,10 +78,14 @@ function audio(){
  let lp=0;for(let i=0;i<clen;i++){const w=(Math.random()*2-1)*Math.pow(1-i/clen,1.8);lp+=.28*(w-lp);cd[i]=lp*2.4;}
  cab.buffer=cbuf;
  const cabGain=AC.createGain();cabGain.gain.value=.9;
- ampIn.connect(drive);drive.connect(bassF);bassF.connect(midF);midF.connect(trebF);trebF.connect(cab);cab.connect(cabGain);cabGain.connect(master);
+ ampIn.connect(drive);drive.connect(bassF);bassF.connect(midF);midF.connect(trebF);trebF.connect(cab);cab.connect(cabGain);cabGain.connect(typeof channelIn==="function"?channelIn("guitar"):master);
  return AC;
 }
-function out(node,wet){node.connect(master);if(wet>0){const g=AC.createGain();g.gain.value=wet;node.connect(g);g.connect(verb);}}
+function out(node,wet,channel){
+ const dest=(channel&&typeof channelIn==="function")?channelIn(channel):master;
+ node.connect(dest);
+ if(wet>0){const g=AC.createGain();g.gain.value=wet;node.connect(g);g.connect(verb);}
+}
 
 /* Karplus-Strong plucked string */
 let palmPressure=.55;
@@ -86,7 +93,7 @@ function pluck(midi,vel=0.8,opts={}){
  audio();
  if(!opts.palm&&!opts.harmonic&&!opts.slap&&typeof playSampled==="function"){
    const set=opts.bass?"bass":(G.tone==="warm"||G.tone==="twinkle"?"guitarNylon":"guitarClean");
-   const v=playSampled(set,midi,humVel(vel,.07),{amp:!opts.bass,gain:opts.bass?.95:.8,
+   const v=playSampled(set,midi,humVel(vel,.07),{amp:!opts.bass,channel:opts.bass?"bass":"guitar",gain:opts.bass?.95:.8,
      wet:opts.bass?.1:.26,release:opts.bass?2.2:3.0,delay:opts.delay||0});
    if(v){if(!opts.noRecord)recordNote({type:opts.bass?"bass":"guitar",midi,vel});
      if(!opts.noGhost)ghostReact(midi);return v;}
@@ -118,7 +125,7 @@ function pluck(midi,vel=0.8,opts={}){
    ws.curve=curve;g.disconnect();flt.connect(ws);ws.connect(g);
  }
  if(ampOn&&!opts.bass){g.connect(ampIn);const wg=AC.createGain();wg.gain.value=.22;g.connect(wg);wg.connect(verb);}
- else out(g,opts.bass?0.08:0.3);
+ else out(g,opts.bass?0.08:0.3,opts.bass?"bass":"guitar");
  if(G.tone==="twinkle"||G.tone==="wash"){const s=AC.createGain();s.gain.value=.25;g.connect(s);s.connect(delaySend);}
  /* velocity layer: pick/finger transient + body thump scale with how hard you hit */
  if(vel>.25&&!opts.harmonic){const pk=AC.createBufferSource();pk.buffer=noiseBuf(.03);
@@ -130,7 +137,7 @@ function pluck(midi,vel=0.8,opts={}){
  if(opts.harmonic){ // bell-like octave partial over the string
    const o=AC.createOscillator(),og=AC.createGain();o.type="sine";o.frequency.value=f*2;
    og.gain.setValueAtTime(vel*.22,t);og.gain.exponentialRampToValueAtTime(.0001,t+2.2);
-   o.connect(og);out(og,.45);o.start(t);o.stop(t+2.3);
+   o.connect(og);out(og,.45,"guitar");o.start(t);o.stop(t+2.3);
  }
  if(!opts.noRecord)recordNote({type:opts.bass?"bass":"guitar",midi,vel});
  if(!opts.noGhost)ghostReact(midi);
@@ -171,7 +178,7 @@ function pianoNote(midi,vel=0.8,opts={}){
  [730,1090,2440].forEach((ff,i)=>{const bp=AC.createBiquadFilter();
    bp.type="bandpass";bp.frequency.value=ff*(vStyle==="Choir"?.9:1);bp.Q.value=6;
    const bg=AC.createGain();bg.gain.value=[.5,.32,.16][i];
-   flt.connect(bp);bp.connect(bg);bg.connect(g);});out(g,.35);
+   flt.connect(bp);bp.connect(bg);bg.connect(g);});out(g,.35,"keys");
  recordNote({type:"piano",midi,vel});ghostReact(midi);
 }
 /* ---------- Realistic layered drum kit ----------
@@ -209,7 +216,7 @@ function drumLayer({type="sine",f0,f1,dur,vel,filterType,filterFreq,q=0.8,wet=0,
    const f=AC.createBiquadFilter();f.type=filterType;f.frequency.value=filterFreq;f.Q.value=q;
    src.connect(f);node=f;
  }
- node.connect(g);out(g,wet);
+ node.connect(g);out(g,wet,"drums");
  src.start(t);src.stop(t+dur+.08);
  return g;
 }
@@ -663,10 +670,10 @@ function voiceNote(midi){
  else if(vStyle==="Soul"){mk(f,"sine",.9,true);mk(f*2,"sine",.25,true);}
  else if(vStyle==="Pop"){mk(f,"triangle",.9);mk(f*2,"sine",.4);}
  else mk(f,"sawtooth",.7);
- out(dest,wet);
+ out(dest,wet,"voice");
  /* sampled oohs layer under Soul/Choir — real voices under the synth */
  if((vStyle==="Soul"||vStyle==="Choir")&&typeof playSampled==="function")
-   playSampled("oohs",midi+semis,.5,{gain:.5,wet:.5,release:2.2});
+   playSampled("oohs",midi+semis,.5,{channel:"voice",gain:.5,wet:.5,release:2.2});
  singVisual(midi+semis,vStyle,.85,900);
  recordNote({type:"voice",midi,vel:.8});
  ghostHarmonize(midi);
@@ -700,7 +707,7 @@ function ghostHarmonize(midi){
    o.type="sine";o.frequency.value=mf(harm);
    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.06);
    g.gain.exponentialRampToValueAtTime(.0001,t+1.1);
-   o.connect(g);out(g,.6);o.start(t);o.stop(t+1.2);ghostSing(harm);
+   o.connect(g);out(g,.6,"voice");o.start(t);o.stop(t+1.2);ghostSing(harm);
  },180);
  if(Math.random()<.35)ghostSay(pick(["harmonizing, not copying. there's a difference ","tapped in. you're welcome","ghost note activated "]));
 }
@@ -869,7 +876,7 @@ pianoNote=function(midi,vel=.8,opts={}){
  audio();
  if(keysMode!=="grand"&&typeof playSampled==="function"){
    const v=playSampled(keysMode,midi,humVel(vel,.06),
-     {tremolo:true,gain:.9,wet:.34,release:(opts.sustain||sustainOn)?4.6:3.2});
+     {tremolo:true,channel:"keys",gain:.9,wet:.34,release:(opts.sustain||sustainOn)?4.6:3.2});
    if(v){recordNote({type:"piano",midi,vel});ghostReact(midi);return;}
  }
  if(toneReady&&(samplerReady||tonePiano)){
@@ -1643,7 +1650,7 @@ function playSampled(setName,midi,vel,opts={}){
   lfo.connect(lg);lg.connect(g.gain);lfo.start(t);lfo.stop(t+rel+.2);
  }
  if(opts.amp&&ampOn){g.connect(ampIn);const wg=AC.createGain();wg.gain.value=.18;g.connect(wg);wg.connect(verb);}
- else out(g,opts.wet??.28);
+ else out(g,opts.wet??.28,opts.channel);
  src.start(t);src.stop(t+rel+.3);
  const voice={src,gain:g,baseMidi:midi,bend:0,vibDepth:0,vibPhase:0,stopped:false,
   setSemis(semi,glide=.03){this.bend=semi;
@@ -1668,7 +1675,7 @@ function playDrumSample(kind,vel,when=0){
  const flt=AC.createBiquadFilter();flt.type="lowpass";
  flt.frequency.value=1400+9000*Math.pow(vel,1.3);
  const g=AC.createGain();g.gain.value=vel*1.05;
- src.connect(flt);flt.connect(g);out(g,.16);
+ src.connect(flt);flt.connect(g);out(g,.16,"drums");
  src.start(t);
  return true;
 }
@@ -1787,4 +1794,222 @@ function rollSoulPreset(){
  const hum=$("#rollHuman");if(hum)hum.onclick=()=>{
   rollHuman=!rollHuman;hum.textContent="Humanize: "+(rollHuman?"on":"off");
   hum.classList.toggle("sel",rollHuman);};
+})();
+
+/* ---------- DAW channel mixer: EQ / comp / saturation / sends per channel ---------- */
+const CHAN_DEFAULT={gain:85,low:0,mid:0,high:0,comp:20,verb:25,delay:12,sat:10,muted:false};
+const chanState={},chanNodes={};
+["guitar","keys","bass","drums","voice"].forEach(c=>chanState[c]={...CHAN_DEFAULT});
+function satCurve(amount){const c=new Float32Array(512),k=1+amount*4;
+ for(let i=0;i<512;i++){const x=i/256-1;c[i]=Math.tanh(k*x)/Math.tanh(k);}return c;}
+function channelIn(name){
+ if(!AC)return master;
+ if(chanNodes[name])return chanNodes[name].input;
+ const st=chanState[name]||CHAN_DEFAULT;
+ const input=AC.createGain();
+ const low=AC.createBiquadFilter();low.type="lowshelf";low.frequency.value=180;
+ const mid=AC.createBiquadFilter();mid.type="peaking";mid.frequency.value=900;mid.Q.value=.9;
+ const high=AC.createBiquadFilter();high.type="highshelf";high.frequency.value=5200;
+ const comp=AC.createDynamicsCompressor();comp.knee.value=16;comp.ratio.value=3;
+ comp.attack.value=.005;comp.release.value=.16;
+ const sat=AC.createWaveShaper();sat.oversample="2x";
+ const fader=AC.createGain();
+ const verbSend=AC.createGain(),delaySendCh=AC.createGain();
+ input.connect(low);low.connect(mid);mid.connect(high);high.connect(comp);
+ comp.connect(sat);sat.connect(fader);fader.connect(master);
+ fader.connect(verbSend);verbSend.connect(verb);
+ fader.connect(delaySendCh);delaySendCh.connect(delaySend);
+ chanNodes[name]={input,low,mid,high,comp,sat,fader,verbSend,delaySendCh};
+ applyChannel(name);
+ return input;
+}
+function applyChannel(name){
+ const n=chanNodes[name],st=chanState[name];if(!n||!st)return;
+ const t=AC.currentTime;
+ n.fader.gain.setTargetAtTime(st.muted?0:st.gain/100,t,.03);
+ n.low.gain.setTargetAtTime(st.low,t,.03);
+ n.mid.gain.setTargetAtTime(st.mid,t,.03);
+ n.high.gain.setTargetAtTime(st.high,t,.03);
+ n.comp.threshold.setTargetAtTime(-6-st.comp*.34,t,.03);
+ n.sat.curve=satCurve(st.sat/100);
+ n.verbSend.gain.setTargetAtTime(st.verb/100*.7,t,.03);
+ n.delaySendCh.gain.setTargetAtTime(st.delay/100*.6,t,.03);
+}
+const CHAN_SLIDERS=[
+ ["gain","Gain",0,120,v=>v],["low","Low EQ",-12,12,v=>(v>0?"+":"")+v+" dB"],
+ ["mid","Mid EQ",-12,12,v=>(v>0?"+":"")+v+" dB"],["high","High EQ",-12,12,v=>(v>0?"+":"")+v+" dB"],
+ ["comp","Compressor",0,100,v=>v],["sat","Saturation",0,100,v=>v],
+ ["verb","Reverb send",0,100,v=>v],["delay","Delay send",0,100,v=>v]
+];
+function drawChanSliders(){
+ const box=$("#chanSliders");if(!box)return;
+ const name=$("#chanSelect").value,st=chanState[name];
+ box.innerHTML=CHAN_SLIDERS.map(([key,label,min,max])=>
+  `<label><span>${label}</span><input type="range" data-chan="${key}" min="${min}" max="${max}" value="${st[key]}">
+   <span class="val" id="cv-${key}"></span></label>`).join("");
+ box.querySelectorAll("input").forEach(inp=>{
+  const key=inp.dataset.chan,fmt=CHAN_SLIDERS.find(s=>s[0]===key)[4];
+  const show=()=>{$("#cv-"+key).textContent=fmt(+inp.value);};show();
+  inp.addEventListener("input",()=>{audio();channelIn(name);
+   chanState[name][key]=+inp.value;applyChannel(name);show();});
+ });
+ const mute=$("#chanMute");
+ if(mute){mute.textContent=st.muted?"Unmute":"Mute";mute.classList.toggle("sel",st.muted);}
+}
+(function initChanMixer(){
+ const sel=$("#chanSelect");if(!sel)return;
+ drawChanSliders();
+ sel.addEventListener("change",drawChanSliders);
+ $("#chanMute").onclick=()=>{audio();const n=sel.value;channelIn(n);
+  chanState[n].muted=!chanState[n].muted;applyChannel(n);drawChanSliders();};
+ $("#chanReset").onclick=()=>{audio();const n=sel.value;channelIn(n);
+  chanState[n]={...CHAN_DEFAULT};applyChannel(n);drawChanSliders();};
+})();
+
+/* ---------- Master effects rack (VST-style inserts) ---------- */
+const FX={chorus:{on:false,amt:35},phaser:{on:false,amt:30},
+ tape:{on:false,amt:30},vinyl:{on:false,amt:18}};
+let fxNodes=null;
+function buildFx(){
+ if(fxNodes||!fxIn)return;
+ /* chorus: modulated delay blended in */
+ const chDelay=AC.createDelay(.06);chDelay.delayTime.value=.018;
+ const chLfo=AC.createOscillator();chLfo.frequency.value=.7;
+ const chLfoG=AC.createGain();chLfoG.gain.value=.005;
+ chLfo.connect(chLfoG);chLfoG.connect(chDelay.delayTime);chLfo.start();
+ const chGain=AC.createGain();chGain.gain.value=0;
+ fxIn.connect(chDelay);chDelay.connect(chGain);chGain.connect(fxOut);
+ /* phaser: swept allpass chain */
+ let phIn=fxIn;const phStages=[];
+ for(let i=0;i<4;i++){const ap=AC.createBiquadFilter();ap.type="allpass";ap.frequency.value=700;
+  phIn.connect(ap);phIn=ap;phStages.push(ap);}
+ const phLfo=AC.createOscillator();phLfo.frequency.value=.35;
+ const phLfoG=AC.createGain();phLfoG.gain.value=480;
+ phLfo.connect(phLfoG);phStages.forEach(ap=>phLfoG.connect(ap.frequency));phLfo.start();
+ const phGain=AC.createGain();phGain.gain.value=0;
+ phIn.connect(phGain);phGain.connect(fxOut);
+ /* tape: extra dark echo */
+ const tpDelay=AC.createDelay(1);tpDelay.delayTime.value=.42;
+ const tpFb=AC.createGain();tpFb.gain.value=.34;
+ const tpFilt=AC.createBiquadFilter();tpFilt.type="lowpass";tpFilt.frequency.value=1800;
+ const tpGain=AC.createGain();tpGain.gain.value=0;
+ fxIn.connect(tpDelay);tpDelay.connect(tpFilt);tpFilt.connect(tpFb);tpFb.connect(tpDelay);
+ tpDelay.connect(tpGain);tpGain.connect(fxOut);
+ /* vinyl: soft crackle bed */
+ const vnSrc=AC.createBufferSource();vnSrc.buffer=noiseBuf(2);vnSrc.loop=true;
+ const vnFilt=AC.createBiquadFilter();vnFilt.type="bandpass";vnFilt.frequency.value=4200;vnFilt.Q.value=.6;
+ const vnGain=AC.createGain();vnGain.gain.value=0;
+ vnSrc.connect(vnFilt);vnFilt.connect(vnGain);vnGain.connect(fxOut);vnSrc.start();
+ fxNodes={chorus:chGain,phaser:phGain,tape:tpGain,vinyl:vnGain};
+ applyFx();
+}
+function applyFx(){
+ if(!fxNodes)return;const t=AC.currentTime;
+ const scale={chorus:.5,phaser:.45,tape:.4,vinyl:.05};
+ for(const k in FX)fxNodes[k].gain.setTargetAtTime(
+  FX[k].on?FX[k].amt/100*scale[k]:0,t,.05);
+}
+(function initFxRack(){
+ const box=$("#fxRack");if(!box)return;
+ const labels={chorus:"Chorus",phaser:"Phaser",tape:"Tape Echo",vinyl:"Vinyl Dust"};
+ box.innerHTML=Object.keys(FX).map(k=>
+  `<div class="fxRow"><button class="chip" data-fx="${k}">${labels[k]}</button>
+   <input type="range" data-fxamt="${k}" min="0" max="100" value="${FX[k].amt}" aria-label="${labels[k]} amount"></div>`).join("");
+ box.querySelectorAll("[data-fx]").forEach(b=>b.onclick=()=>{
+  audio();const k=b.dataset.fx;FX[k].on=!FX[k].on;
+  b.classList.toggle("sel",FX[k].on);applyFx();});
+ box.querySelectorAll("[data-fxamt]").forEach(inp=>inp.addEventListener("input",()=>{
+  audio();FX[inp.dataset.fxamt].amt=+inp.value;applyFx();}));
+})();
+
+/* ---------- Knowledge base + local Q&A (original summaries, no copied text) ---------- */
+const KB=[
+["Guitar","Open chords that cover most songs","Em, G, C, D, Am and A cover a huge share of pop, soul and emo songs. Practice switching Em to G and C to D without stopping your strum hand — clean changes at slow tempo beat fast messy ones. Anchor fingers that stay put between chords."],
+["Guitar","Barre chords without the pain","Roll your index finger slightly onto its bony side, keep your thumb centered behind the neck, and pull the neck gently toward you instead of squeezing harder. Practice F major at the 1st fret for one minute a day; buzzing strings usually mean one string is sitting in a finger joint crease."],
+["Guitar","Midwest emo / math rock riff feel","The pretty twinkle sound comes from open strings ringing over moving fretted notes, hammer-ons and pull-offs, and chords with added 9ths. Try FACGCE tuning, let the top strings drone, and move one finger at a time on the low strings while everything rings."],
+["Guitar","Alternate tunings worth knowing","Drop D (low string down a whole step) gives heavy one-finger power chords. DADGAD makes everything sound folk and open. Half-step down is easier on singing and bends. Song tunings like Coldplay Yellow (E A B G B Eb) exist so open strings match the record — use the Tuner tab presets."],
+["Guitar","Bends and vibrato that sound human","Bend by pushing the string with two or three fingers supporting each other, and aim for a target note you can hear in your head first. Vibrato is a small repeated bend, not shaking the whole hand — slow and wide reads soulful, fast and narrow reads nervous."],
+["Guitar","Fingerpicking basics","Thumb owns the low three strings, index/middle/ring own G/B/e. A simple Travis pattern alternates bass notes while fingers pluck a steady pattern on top. Keep the thumb metronome-steady and let the fingers be lazy — that contrast is the groove."],
+["Guitar","Palm muting and dynamics","Rest the edge of your picking hand lightly on the strings near the bridge. More pressure equals shorter, chunkier notes. Dynamics — playing some notes soft on purpose — is what separates a riff that breathes from one that just repeats."],
+["Guitar","Capo logic","A capo raises every string by the same amount, so chord shapes stay the same but sound higher. Capo 2 plus G shapes sounds in A. Use it to fit a song to your voice instead of relearning shapes."],
+["Theory","Major scale and why it works","Whole, whole, half, whole, whole, whole, half steps. Every major key is that pattern from a different start note. The chords built from it follow I ii iii IV V vi — learn that sequence and you can predict most chord progressions."],
+["Theory","Minor pentatonic: the safe solo scale","Five notes, almost impossible to sound wrong over blues, rock and soul. In A minor: A C D E G. Add the flat 5 between D and E for the blues note, but land on chord tones on strong beats so phrases resolve."],
+["Theory","ii-V-I, the jazz/soul engine","In C major: Dm7, G7, Cmaj7. The ii sets up tension, the V pulls hard, the I resolves home. Neo-soul stretches each chord with 9ths and 13ths and slides between them. If a progression feels like it is floating home, it is probably this."],
+["Theory","Chord extensions: 7ths, 9ths, 13ths","Stacking extra thirds on a triad adds color. Maj7 sounds dreamy, dominant 7 wants to move, minor 7 is smooth, add9 is the emo/pop sparkle. Rhodes and guitar voicings in soul music live on these — try Am9 instead of Am."],
+["Theory","Modes in plain words","Modes are the major scale started on different notes. Dorian (start on 2) is minor but brighter — the funk/soul sound. Mixolydian (start on 5) is major with a flat 7 — blues-rock. Same notes, different home base, different mood."],
+["Theory","Swing and groove","Swing delays the off-beat 16ths so pairs of notes limp in a good way. Around 55-60 percent swing feels like hip-hop and neo-soul; straight 50 percent feels like pop-punk. The drum roll swing slider here does exactly this."],
+["Theory","Keys and the circle of fifths","Each step clockwise adds a sharp and moves the tonic up a fifth: C G D A E. Neighboring keys share most notes, so modulating to a neighbor sounds smooth. Relative minor is three semitones down from major — C major and A minor share every note."],
+["Theory","Time signatures","4/4 is four quarter-note beats per bar — most music you love. 3/4 waltzes. 6/8 sways in two groups of three. Odd meters like 7/8 in math rock feel like the floor moves; count them as groups, like 4+3."],
+["Mixing","Gain staging first","Set levels so nothing clips anywhere in the chain, peaks around -12 to -6 dB on tracks. Every plugin behaves better with sane input level, and your mix decisions get honest when loudness is not fooling you."],
+["Mixing","EQ: cut before you boost","Most mud lives at 200-400 Hz, harshness at 2-5 kHz, air above 10 kHz. Cut the mud on guitars and keys so vocals and kick own the low-mids. Boosting everything just makes a louder mess; carving space makes clarity."],
+["Mixing","Compression in plain words","A compressor turns down loud moments automatically. Threshold is where it starts, ratio is how hard, attack is how fast, release is how soon it lets go. Slow attack keeps punch, fast attack tames peaks. 3-4 dB of gain reduction is a sane start on vocals."],
+["Mixing","Reverb that does not wash out","Use a send, not an insert, so you control the blend. Pre-delay (20-60 ms) keeps the dry vocal in front while the room blooms behind it. Short rooms glue drums, long halls suit ballads. If you can clearly hear the reverb, it is probably 2 dB too loud."],
+["Mixing","Delay throws and echoes","Tempo-synced delay (dotted eighth is the pop/emo classic) fills gaps without clutter. Filter the repeats darker so they sit behind the source. Throw delay on just the last word of a phrase for a pro vocal moment."],
+["Mixing","Saturation: glue and warmth","Saturation adds harmonics, making thin sounds feel full and loud without raising peaks. A little on the master bus glues a mix; more on bass helps it read on phone speakers. If it starts sounding like distortion, back off — warmth is subtle."],
+["Mixing","Why your vocal sounds muddy","Usually too much 200-400 Hz, recording too close to the mic (proximity effect), or reverb with no pre-delay. High-pass the vocal around 80-100 Hz, cut a little low-mid, add gentle presence near 4-6 kHz, and keep the room behind the voice."],
+["Mixing","Making drums knock","Kick and bass must not fight: decide which owns the sub (below 60 Hz) and which owns the punch (80-120 Hz). Parallel compression — a crushed copy blended under the dry drums — adds weight without killing transients. Transient shaping beats turning everything up."],
+["Mixing","Stereo width without phase problems","Width comes from differences between left and right: double-tracked guitars panned apart, stereo keys, short stereo delays. Check in mono — if the vocal or kick disappears, something is out of phase. Keep kick, bass and lead vocal centered."],
+["Mixing","Sidechain compression","A compressor on the bass listening to the kick ducks the bass for a split second on every kick hit. That pumping space is the heartbeat of EDM and modern R&B. Fast release keeps it invisible; slow release makes it bounce on purpose."],
+["Mixing","Automation is the secret mix move","Riding vocal volume phrase by phrase beats any plugin for intelligibility. Automate reverb up in choruses, delay throws on line endings, and filter sweeps into drops. Pros automate constantly; static mixes sound amateur."],
+["Mastering","How loud should a master be","Streaming services normalize loudness, so chasing maximum volume mostly adds distortion. Around -14 to -9 LUFS integrated with true peaks under -1 dB is a healthy modern range. Louder than that is a genre choice, not a quality upgrade."],
+["Mastering","Limiting without squashing","A limiter is a brick-wall compressor for final peaks. Push until you hear pumping or distortion, then back off 1 dB. If the mix needs more than 3-4 dB of limiting to feel loud, the mix itself needs work first."],
+["Mastering","Mastering chain order","Corrective EQ, gentle compression, saturation, stereo check, limiting last. Small moves: mastering is polishing, not fixing. Always compare level-matched against a reference track you admire in the same genre."],
+["Recording","Home studio chain","Mic into an audio interface, interface into your computer or phone, headphones for monitoring. A condenser mic needs phantom power (48V) from the interface. Record at 24-bit, peaks near -12 dB, and treat the room with blankets or a closet of clothes before buying anything fancy."],
+["Recording","Mic technique for vocals","Six to eight inches away, slightly off-axis to reduce harsh sibilance, pop filter between you and the mic. Consistent distance matters more than expensive gear — swaying in and out makes volume jump that no compressor fully fixes."],
+["Recording","Recording guitar direct vs amp","Direct (DI) is clean and lets you re-amp or use amp sims later — always record a DI safety track. A mic on a real amp captures speaker character but also your room. In this app, the amp sim plus cabinet model imitates that chain."],
+["Recording","Latency and buffer size","Small buffer (64-128 samples) feels instant while recording but taxes the CPU; large buffer (512-1024) is for mixing with many plugins. If you hear echo while tracking, lower the buffer or use interface direct monitoring."],
+["DAW","Pro Tools workflow ideas","Industry standard for recording and editing audio: playlists for takes, elastic audio for timing, clip gain before plugins. Steal the habits anywhere: name tracks, color code, comp the best phrases from multiple takes."],
+["DAW","Ableton Live workflow ideas","Session view for looping ideas like an instrument, arrangement view for finishing songs. Warping stretches audio to tempo. Steal the habit: build loops first, perform the arrangement by launching scenes, then edit."],
+["DAW","FL Studio workflow ideas","Step sequencer and piano roll are its superpowers — pattern-based drums, fast melodic editing, slide notes. Steal the habit: program drums in patterns, humanize velocity, and use the piano roll ghost notes to stay in key. The Studio tab here borrows this."],
+["DAW","BandLab workflow ideas","Free, browser and phone based, built for collaboration and quick demos with loops and presets. Steal the habit: capture ideas fast with loops, then replace parts with your own playing as the song grows up."],
+["DAW","Cakewalk workflow ideas","Free full DAW on Windows with pro mixing, comping and plugin support. Steal the habit: a real mixer view with sends and buses teaches signal flow that transfers to every other DAW."],
+["DAW","Buses, sends and inserts","Insert effects sit in series on one track (EQ, compression). Sends copy signal to a shared effect (one reverb for the whole mix). Buses group tracks (all drums) for one fader and shared processing. That routing is the same in every DAW."],
+["DAW","Comping and editing takes","Record several takes, then assemble the best phrases into one comp. Crossfade every edit by a few milliseconds to avoid clicks. Tuning and timing fixes come after the comp, never before."],
+["Genres","Neo-soul / Steve Lacy feel","Warm Rhodes or guitar chords with 9ths, swung drums slightly behind the beat, round bass playing melodic lines, vocals close and dry-ish. Space is an instrument — leave holes. Slight detune and tape warmth sell the era."],
+["Genres","Trap production basics","808 as both kick and bassline, tuned to the key. Hats with rolls and velocity variation, snare on 3, dark minor melodies with lots of empty space. Sidechain or arrange so the 808 and kick never blur together."],
+["Genres","Emo and pop-punk production","Bright guitars double-tracked hard left and right, snappy snare, bass following root notes with pick attack, vocals upfront and emotional. Midwest emo swaps distortion for clean twinkle and odd time signatures."],
+["Genres","Lo-fi texture","Dusty samples, vinyl crackle, rolled-off highs, wobbly pitch from tape or chorus, swung dusty drums. Imperfection is the aesthetic — but the groove and chord choices still have to be musical."],
+["Songwriting","Writing a hook","A hook repeats a simple melodic shape with one surprising turn. Keep the range narrow, land on chord tones, and make the rhythm as memorable as the notes. If you cannot hum it after one listen, simplify."],
+["Songwriting","Chord progressions that feel like songs","I-V-vi-IV (pop), vi-IV-I-V (emotional), ii-V-I (soul/jazz), i-VI-III-VII (Andalusian, dramatic). Borrow one chord from the parallel minor for instant melancholy. The progression is a loop; melody and rhythm make it a song."],
+["Songwriting","Arrangement energy","Energy comes from contrast: strip the verse to two elements so the chorus can add drums, bass and harmonies. Every 4-8 bars, something should enter, exit, or change — ears notice change, not constant loudness."],
+["Songwriting","Lyrics that sound like you","Write how you actually talk, then edit for rhythm. Specific details (a street, a color, a name) beat generic feelings. Read lines out loud over the beat; if you trip saying it, you will trip singing it."]
+];
+function kbScore(entry,q){
+ const words=q.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2);
+ const hay=(entry[0]+" "+entry[1]+" "+entry[2]).toLowerCase();
+ let score=0;
+ for(const w of words){
+  if(entry[1].toLowerCase().includes(w))score+=3;
+  if(hay.includes(w))score+=1;
+ }
+ return score;
+}
+function drawKB(){
+ const box=$("#kbResults");if(!box)return;
+ const q=($("#kbSearch").value||"").trim(),cat=$("#kbCat").value;
+ let list=KB.filter(e=>!cat||e[0]===cat);
+ if(q)list=list.map(e=>[kbScore(e,q),e]).filter(x=>x[0]>0)
+   .sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+ box.innerHTML=list.length?list.slice(0,24).map(e=>
+  `<details class="kbItem"><summary><span class="cat">${e[0]}</span>${e[1]}</summary><p>${e[2]}</p></details>`).join("")
+  :'<p class="hint">Nothing matched. Try a shorter word — "eq", "chord", "swing", "vocal".</p>';
+}
+(function initKB(){
+ const s=$("#kbSearch"),c=$("#kbCat");if(!s||!c)return;
+ drawKB();s.addEventListener("input",drawKB);c.addEventListener("change",drawKB);
+ const ask=()=>{
+  const q=$("#qaInput").value.trim(),out=$("#qaAnswer");
+  if(!q)return;
+  const ranked=KB.map(e=>[kbScore(e,q),e]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]);
+  if(!ranked.length){
+   out.innerHTML="I don't have that in my built-in knowledge yet. I know guitar, theory, mixing, mastering, recording, DAW workflow, genres and songwriting — try asking with one of those words, or send it in chat for a deeper answer.";
+   return;
+  }
+  const best=ranked[0][1];
+  const more=ranked.slice(1,3).map(x=>x[1][1]).join(" · ");
+  out.innerHTML=`<span class="cat">${best[0]}</span><br><strong>${best[1]}</strong><br>${best[2]}`+
+   (more?`<br><br><span class="cat">Related</span><br>${more}`:"");
+ };
+ $("#qaAsk").onclick=ask;
+ $("#qaInput").addEventListener("keydown",e=>{if(e.key==="Enter")ask();});
 })();

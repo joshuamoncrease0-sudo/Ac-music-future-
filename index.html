@@ -155,6 +155,38 @@
   <button id="rollClear" class="chip">Clear</button>
   <button id="rollHuman" class="chip sel">Humanize: on</button>
  </div>
+
+ <details class="more" id="channelMixerBox"><summary>Channel Mixer · EQ / Comp / Sends</summary>
+  <p class="hint">Pick a channel, shape it like a real DAW strip. Settings stick while you play.</p>
+  <div class="row"><select id="chanSelect" aria-label="Mixer channel">
+   <option value="guitar">Guitar</option><option value="keys">Keys</option>
+   <option value="bass">Bass</option><option value="drums">Drums</option>
+   <option value="voice">Voice</option></select>
+   <button id="chanMute" class="chip">Mute</button>
+   <button id="chanReset" class="chip">Reset channel</button></div>
+  <div id="chanSliders"></div>
+ </details>
+ <details class="more" id="fxRackBox"><summary>Effects Rack · Master Inserts</summary>
+  <p class="hint">VST-style master effects. Tap to engage, amount sliders under each.</p>
+  <div id="fxRack"></div>
+ </details>
+ <details class="more" id="kbBox"><summary>Knowledge Base · Guitar / Theory / Mixing / DAWs</summary>
+  <div class="row">
+   <input id="kbSearch" type="search" placeholder="Search — e.g. compression, barre chord, swing" aria-label="Search knowledge">
+   <select id="kbCat" aria-label="Knowledge category">
+    <option value="">All topics</option><option>Guitar</option><option>Theory</option>
+    <option>Mixing</option><option>Mastering</option><option>Recording</option>
+    <option>DAW</option><option>Genres</option><option>Songwriting</option>
+   </select></div>
+  <div id="kbResults"></div>
+ </details>
+ <details class="more" id="qaBox"><summary>Ask · Studio Assistant</summary>
+  <p class="hint">Ask anything music — guitar, theory, mixing, your DAW. I answer from the built-in knowledge base on this phone. No internet, so I can't check live prices, news, or your actual mix file — for that, send it in chat.</p>
+  <div class="row">
+   <input id="qaInput" type="text" placeholder="e.g. why does my vocal sound muddy?" aria-label="Ask a music question">
+   <button id="qaAsk" class="chip sel">Ask</button></div>
+  <div id="qaAnswer" class="qaAnswer">Try: "how do I make drums knock", "what is a ii-V-I", "how loud should my master be".</div>
+ </details>
  <h3 class="seqTitle">Demo Recorder</h3>
  <p class="hint">Record what you play (any instrument), play it back, save it on this phone.</p>
  <div class="row">

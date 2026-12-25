@@ -285,3 +285,25 @@ label{margin:16px 0}
 #drumRoll .rollCell{height:32px}
 #drumRoll .rollCell.on{background:linear-gradient(180deg,#e8e4dc,#a8a49c);border-color:#7c7a74}
 #keysSelect,#rollInst,#rollOctave{flex:1;font-size:15px;font-weight:600;padding:12px;border-radius:8px}
+
+/* ---- channel mixer / fx rack / knowledge ---- */
+#chanSelect{flex:1;font-size:15px;font-weight:600;padding:12px;border-radius:8px}
+#chanSliders label{display:flex;align-items:center;gap:10px;margin:10px 0}
+#chanSliders label span{width:92px;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+#chanSliders input[type=range]{flex:1;width:auto}
+#chanSliders .val{width:44px;text-align:right;font-family:var(--mono);font-size:11.5px;color:var(--acc)}
+.fxRow{display:flex;align-items:center;gap:10px;margin:12px 0}
+.fxRow .chip{min-width:118px;text-align:left}
+.fxRow input[type=range]{flex:1;width:auto}
+#kbSearch,#qaInput{flex:1;min-width:160px;background:var(--inset);color:var(--txt);
+ border:1px solid var(--line2);border-radius:8px;padding:12px 13px;font-size:14px}
+#kbCat{font-size:13.5px;padding:12px;border-radius:8px}
+.kbItem{border-top:1px solid var(--line);padding:12px 2px}
+.kbItem summary{cursor:pointer;font-weight:600;font-size:14.5px;list-style:none}
+.kbItem summary::-webkit-details-marker{display:none}
+.kbItem .cat{font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;color:var(--acc);
+ text-transform:uppercase;display:block;margin-bottom:3px}
+.kbItem p{color:var(--mut);font-size:13.5px;line-height:1.6;margin:8px 0 2px}
+.qaAnswer{background:var(--inset);border:1px solid var(--line);border-radius:8px;
+ padding:14px;font-size:14px;line-height:1.65;color:var(--txt);margin-bottom:14px}
+.qaAnswer .cat{font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;color:var(--acc);text-transform:uppercase}
