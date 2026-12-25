@@ -10,21 +10,47 @@
  <select id="genre" aria-label="Genre"></select>
  <button id="unlock"> Power · Sound Check</button>
 </header>
-<div id="status">Tap Sound ON first (iPhone). Silent switch off, volume up.</div>
+<div id="status">Start: tap Sound ON (silent switch off, volume up), then pick a room.</div>
 
 <div id="console">
  <div class="consoleTop"><span class="recDot"></span><span id="consoleLabel">MASTER BUS</span><canvas id="waveform" width="640" height="72" aria-label="Live waveform"></canvas><div id="meter"><div id="meterFill"></div></div></div>
  <button id="mixerToggle" class="mixerToggle" aria-expanded="false">Mixer</button>
  <div id="mixer" class="collapsed" aria-label="Mixer channel strips">
-  <div class="strip"><label>MASTER</label><input type="range" id="mixMaster" min="0" max="100" value="82"><span class="db" id="dbMaster">-3 dB</span></div>
-  <div class="strip"><label>REVERB</label><input type="range" id="mixVerb" min="0" max="100" value="38"><span class="db" id="dbVerb">38</span></div>
-  <div class="strip"><label>DELAY</label><input type="range" id="mixDelay" min="0" max="100" value="30"><span class="db" id="dbDelay">30</span></div>
-  <div class="strip"><label>DRIVE</label><input type="range" id="mixDrive" min="0" max="100" value="45"><span class="db" id="dbDrive">45</span></div>
-  <div class="strip"><label>WIDTH</label><input type="range" id="mixWidth" min="0" max="100" value="40"><span class="db" id="dbWidth">40</span></div>
+  <div class="strip"><label>MASTER</label><input type="range" id="mixMaster" min="0" max="100" value="85"><span class="db" id="dbMaster">-3 dB</span></div>
+  <div class="strip"><label>REVERB</label><input type="range" id="mixVerb" min="0" max="100" value="30"><span class="db" id="dbVerb">38</span></div>
+  <div class="strip"><label>DELAY</label><input type="range" id="mixDelay" min="0" max="100" value="18"><span class="db" id="dbDelay">30</span></div>
+  <div class="strip"><label>DRIVE</label><input type="range" id="mixDrive" min="0" max="100" value="35"><span class="db" id="dbDrive">45</span></div>
+  <div class="strip"><label>WIDTH</label><input type="range" id="mixWidth" min="0" max="100" value="32"><span class="db" id="dbWidth">40</span></div>
  </div>
 </div>
 <main>
-<section id="tab-play" class="tab active">
+<section id="panel-home" class="panel active" aria-label="Home">
+ <div class="hero">
+  <div class="heroKicker">FREE STUDIO · NO PLUGINS TO ADD</div>
+  <h1>Make a song.<br><span>Ghost shows the future.</span></h1>
+  <p>One room at a time. Pick a panel, do that one thing, come back home. Nothing is buried in a long scroll anymore.</p>
+  <div class="heroActions">
+   <button id="homeSound" class="heroPrimary">1 · Sound ON</button>
+   <button class="heroGhost" data-open-panel="play">2 · Start playing</button>
+  </div>
+  <div class="heroSteps"><span>Sound on</span><i>→</i><span>Pick a room</span><i>→</i><span>Play / sing / build</span><i>→</i><span>Ghost covers you</span></div>
+ </div>
+ <div class="panelGrid" role="navigation" aria-label="FMV panels">
+  <button class="panelCard accentPlay" data-open-panel="play"><small>01 · PLAY</small><strong>Guitar &amp; Instruments</strong><span>Chord strips, fretboard, piano, bass, drums, voice pads. Touch it, hear it.</span><em>Open room →</em></button>
+  <button class="panelCard accentGhost" data-open-panel="ghost"><small>02 · GHOST</small><strong>Ghost Song</strong><span>Ghost notes ahead of you, a whole 3-minute song, jam groove. She follows, you lead.</span><em>Open room →</em></button>
+  <button class="panelCard accentStudio" data-open-panel="studio"><small>03 · STUDIO</small><strong>Studio DAW</strong><span>Timeline, piano roll, drum roll, record a demo, export the take.</span><em>Open room →</em></button>
+  <button class="panelCard accentVoice" data-open-panel="voice"><small>04 · VOICE</small><strong>Voice &amp; Autotune</strong><span>Sing into the mic. Tune, harmonies, vocal chain — hear it finished live.</span><em>Open room →</em></button>
+  <button class="panelCard accentMix" data-open-panel="mix"><small>05 · MIX</small><strong>Mix &amp; Master</strong><span>Mixer, channel EQ/comp, effects rack, loudness, reference match.</span><em>Open room →</em></button>
+  <button class="panelCard accentLearn" data-open-panel="learn"><small>06 · LEARN</small><strong>Learn &amp; Knowledge</strong><span>Lessons, song builder, your music, ask anything. 200 years of music.</span><em>Open room →</em></button>
+  <button class="panelCard accentTuner wide" data-open-panel="tuner"><small>07 · TUNER</small><strong>Tuner — any string, any note</strong><span>Guitar, bass, ukulele, violin, custom song tunings like Yellow. Words or numbers.</span><em>Open room →</em></button>
+ </div>
+ <p class="homeFoot">Built-in and free: instruments, autotune, mixer, effects, mastering, Ghost. You never have to add a plugin.</p>
+</section>
+<section id="panel-ghost" class="panel" aria-label="Ghost Song"><div class="panelBody" id="ghostBody"></div></section>
+<section id="panel-studio" class="panel" aria-label="Studio DAW"><div class="panelBody" id="studioBody"></div></section>
+<section id="panel-mix" class="panel" aria-label="Mix and Master"><div class="panelBody" id="mixBody"></div></section>
+<section id="panel-learn" class="panel" aria-label="Learn and Knowledge"><div class="panelBody" id="learnBody"></div></section>
+<section id="tab-play" class="panel" data-panel-name="play">
  <div class="row instPick"><label class="pickLabel" for="instSelect">Instrument</label>
   <select id="instSelect" aria-label="Instrument">
    <option value="guitar">Guitar</option><option value="piano">Piano</option>
@@ -160,7 +186,7 @@
  </div>
 </section>
 
-<section id="tab-jam" class="tab">
+<section id="tab-jam" class="panel legacyBin" aria-hidden="true">
  <div id="songMode" aria-label="Ghost Song Mode">
   <div class="gfHead"><div><h2>Song Mode · play WITH Ghost</h2>
   <p class="hint">A whole song, about 3 minutes: intro → verse → chorus → bridge → final chorus → outro. You lead. Ghost accompanies, follows your tempo and chords, and covers mistakes under you — your notes are never changed or taken over.</p></div>
@@ -196,7 +222,7 @@
  <div id="jamBars"></div>
 </section>
 
-<section id="tab-demo" class="tab">
+<section id="tab-demo" class="panel legacyBin" aria-hidden="true">
  <h2>Studio</h2>
 <div id="dawTransport" aria-label="Transport">
  <button id="dawPlay" class="tpBtn" aria-label="Play">▶</button>
@@ -381,7 +407,7 @@
  <div id="demoInfo">No notes yet.</div>
  <ul id="demoList"></ul>
 </section>
-<section id="tab-tuner" class="tab">
+<section id="tab-tuner" class="panel" data-panel-name="tuner">
  <h2> Tuner</h2>
  <p class="hint">Tune anything. Pick your instrument, tap Start, play one string at a time — it finds the string for you. Tap a string to lock onto it + hear its reference tone. Headphones stop feedback.</p>
  <div class="row">
@@ -458,7 +484,7 @@
  </div>
 </section>
 
-<section id="tab-live" class="tab">
+<section id="tab-live" class="panel" data-panel-name="voice">
  <h2> Live Instrument</h2>
  <p class="hint">Plug in your real guitar / sing. Mic pitch detection (Pitchy McLeod method) hears you, shows the note, Ghost harmonizes with what you actually play. Monophonic = one note at a time works best. Headphones stop feedback.</p>
  <div class="row"><button id="micToggle" class="big"> Start Listening</button></div>
@@ -547,12 +573,11 @@
 </div>
 <button id="ghostShow" class="hidden">Ghost</button>
 
-<nav>
- <button data-tab="play" class="sel"> Play</button>
- <button data-tab="jam"> Jam</button>
- <button data-tab="tuner"> Tuner</button>
- <button data-tab="live"> Live</button>
- <button data-tab="demo">Studio</button>
+<nav id="dock" aria-label="Main panels">
+ <button data-open-panel="home" class="sel">Home</button>
+ <button data-open-panel="play">Play</button>
+ <button data-open-panel="ghost">Ghost</button>
+ <button data-open-panel="studio">Studio</button>
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tonal/browser/tonal.min.js"></script>

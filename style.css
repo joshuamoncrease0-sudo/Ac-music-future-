@@ -655,3 +655,75 @@ nav button{padding:15px 2px;font-size:12px}
  #chordStrips{gap:7px}.chordStrip{height:236px}}
 #fretboard .ghostDot{position:absolute;inset:0;margin:auto;width:11px;height:11px;border-radius:50%;
  background:rgba(232,163,61,.4);box-shadow:0 0 10px rgba(232,163,61,.55);pointer-events:none;z-index:1}
+
+/* ===== PANEL ARCHITECTURE (Ac: panel navigation, one room at a time) =====
+   Home grid -> full-screen room -> back home. Max 2 levels deep.
+   Best-quality principles, original execution: timeline as home base in
+   Studio, preset-first, chain at a glance in Mix, fixed thumb dock. */
+body{padding-bottom:76px}
+main{max-width:720px;padding:0 18px}
+.panel{display:none;min-height:calc(100dvh - 150px);padding:8px 0 64px}
+.panel.active{display:block;animation:panelIn .26s ease}
+@keyframes panelIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.legacyBin{display:none!important}
+#console{max-width:none;padding:0;margin:18px 0}
+#instRow{display:none} /* dropdown is the one instrument picker now */
+
+/* home */
+.hero{padding:34px 2px 26px}
+.heroKicker{font-family:var(--mono);font-size:10px;letter-spacing:.34em;color:var(--acc);font-weight:700}
+.hero h1{font-size:42px;line-height:1.04;letter-spacing:-.02em;margin:16px 0 14px;font-weight:700}
+.hero h1 span{color:var(--acc)}
+.hero p{font-size:16px;line-height:1.6;color:var(--mut);max-width:46ch;margin:0}
+.heroActions{display:flex;gap:10px;margin:26px 0 18px;flex-wrap:wrap}
+.heroPrimary{background:#e8a33d;color:#1a1408;font-weight:700;font-size:16px;padding:16px 22px;border-radius:8px;border-color:#8a6a34;flex:1;min-width:150px}
+.heroGhost{font-size:16px;font-weight:600;padding:16px 22px;border-radius:8px;flex:1;min-width:150px}
+.heroSteps{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.04em}
+.heroSteps i{color:var(--acc);font-style:normal}
+.panelGrid{display:grid;grid-template-columns:1fr;gap:12px;margin:10px 0 22px}
+.panelCard{text-align:left;display:block;width:100%;padding:22px 22px 20px 26px;border-radius:10px;position:relative;
+ background:linear-gradient(180deg,#222227,#1b1b1f);border:1px solid #303037;box-shadow:none}
+.panelCard::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:2px;background:var(--cardAcc,var(--acc))}
+.panelCard small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.3em;color:var(--cardAcc,var(--acc));font-weight:700;margin-bottom:8px}
+.panelCard strong{display:block;font-size:22px;letter-spacing:-.01em;margin-bottom:7px}
+.panelCard span{display:block;font-size:14.5px;line-height:1.55;color:var(--mut);max-width:52ch}
+.panelCard em{display:block;margin-top:14px;font-style:normal;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;color:var(--txt)}
+.panelCard:active{transform:scale(.99)}
+.accentPlay{--cardAcc:#e8a33d}.accentGhost{--cardAcc:#b8a6d9}.accentStudio{--cardAcc:#8fb8c9}
+.accentVoice{--cardAcc:#d98aa6}.accentMix{--cardAcc:#8fae7e}.accentLearn{--cardAcc:#c9b458}.accentTuner{--cardAcc:#a8a49c}
+.homeFoot{color:var(--dim);font-size:13px;line-height:1.6;padding:4px 2px 20px}
+
+/* room top bar + in-room jump chips */
+.panelBar{display:flex;align-items:center;gap:14px;padding:18px 0 6px}
+.panelBack{font-family:var(--mono);font-size:12px;font-weight:700;padding:11px 16px;border-radius:20px;flex:none}
+.panelBar h2{margin:0;font-size:26px;letter-spacing:-.01em}
+.panelBar h2::after{display:none}
+.panelBar p{margin:3px 0 0;color:var(--mut);font-size:13.5px;line-height:1.45}
+.jumpRow{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px}
+.jumpRow button{font-family:var(--mono);font-size:11.5px;padding:9px 13px;border-radius:16px}
+.chainStrip{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:18px 0;padding:14px;border:1px solid #303037;border-radius:8px;background:#1b1b1f;font-family:var(--mono);font-size:11px}
+.chainStrip b{color:var(--acc);letter-spacing:.14em;margin-right:4px}
+.chainStrip span{padding:7px 10px;border:1px solid #3a3a42;border-radius:4px;background:#242429}
+.chainStrip i{color:var(--dim);font-style:normal}
+
+/* dock: 4 thumb destinations, always same place */
+#dock{position:fixed;left:0;right:0;bottom:0;display:flex;z-index:10;background:rgba(24,24,27,.96);
+ border-top:1px solid #34343b;padding-bottom:env(safe-area-inset-bottom)}
+#dock button{flex:1;padding:16px 2px 14px;font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.16em;
+ background:none;border:none;border-radius:0;box-shadow:none;color:var(--mut)}
+#dock button.sel{color:#f0b45c;box-shadow:inset 0 3px 0 var(--acc);background:#26262b;text-shadow:none}
+#ghost{bottom:88px}
+#ghostShow{bottom:88px}
+@media(min-width:640px){.panelGrid{grid-template-columns:1fr 1fr}.panelCard.wide{grid-column:1/-1}.hero h1{font-size:52px}}
+@media (prefers-reduced-motion:reduce){.panel.active{animation:none}}
+#autoGrid{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;height:150px;touch-action:none;
+ background:#141416;border:1px solid #303037;border-radius:6px;padding:8px;align-items:end}
+.autoStep{height:100%;display:flex;align-items:flex-end;background:#1e1e22;border-radius:2px;overflow:hidden}
+.autoBar{width:100%;background:linear-gradient(180deg,#f0b45c,#b07f2e);border-radius:2px 2px 0 0;min-height:3px}
+.autoStep.now{outline:2px solid #e8e4dc;outline-offset:-2px}
+#ghostChat{border:1px solid #303037;border-radius:8px;background:#1f1f23;padding:22px;margin:20px 0}
+#ghostChatLog{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 2px}
+.chatMsg{max-width:88%;padding:13px 16px;border-radius:14px;line-height:1.55;font-size:14.5px}
+.chatMsg.ghost{align-self:flex-start;background:#2a2438;border:1px solid #453a5e;border-bottom-left-radius:4px}
+.chatMsg.me{align-self:flex-end;background:#3a3226;border:1px solid #6b5626;border-bottom-right-radius:4px}
+#ghostChatInput{flex:1;padding:14px;border-radius:8px;background:#141416;color:var(--txt);border:1px solid #3a3a42;font-size:15px;min-width:0}

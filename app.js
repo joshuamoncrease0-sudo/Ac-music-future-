@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const mf=m=>440*Math.pow(2,(m-69)/12);
 const NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const nname=m=>NAMES[m%12]+(Math.floor(m/12)-1);
+var mutedStrings=new Set(),latchedChord=null; /* early: guitar init runs before late guitar section */
 
 /* ---------- Genres ---------- */
 const GENRES={
@@ -26,8 +27,8 @@ const GENRES={
 let genreName="Midwest Emo", G=GENRES[genreName];
 
 /* ---------- Audio core ---------- */
-let AC=null,master,verb,verbGain,delaySend,delayWet,ampIn,ampOn=true,analyser,widthGain,driveGain,fxIn,fxOut;
-const MIX={master:.82,verb:.38,delay:.30,drive:.45,width:.40};
+let AC=null,master,verb,verbGain,delaySend,delayWet,ampIn,ampOn=true,analyser,widthGain,driveGain,fxIn,fxOut,brightFilter;
+const MIX={master:.85,verb:.30,delay:.18,drive:.35,width:.32}; /* calmer defaults: less wash, less harsh drive */
 function audio(){
  if(AC){if(AC.state==="suspended")AC.resume();return AC;}
  AC=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
@@ -37,52 +38,52 @@ function audio(){
  for(let i=0;i<1024;i++){const x=i/512-1;gc[i]=Math.tanh(1.35*x)/Math.tanh(1.35)*.94+.06*x*x*x;}
  glue.curve=gc;glue.oversample="4x";
  const comp=AC.createDynamicsCompressor();
- comp.threshold.value=-16;comp.knee.value=18;comp.ratio.value=3.2;comp.attack.value=.004;comp.release.value=.18;
+ comp.threshold.value=-20;comp.knee.value=24;comp.ratio.value=2.1;comp.attack.value=.012;comp.release.value=.24; /* gentle glue, keep punch */
  const limiter=AC.createDynamicsCompressor();
- limiter.threshold.value=-2.5;limiter.knee.value=0;limiter.ratio.value=16;limiter.attack.value=.001;limiter.release.value=.09;
+ limiter.threshold.value=-1.4;limiter.knee.value=0;limiter.ratio.value=16;limiter.attack.value=.001;limiter.release.value=.09;
  analyser=AC.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.72;
  /* stereo width: Haas side delay blended under the dry bus, fader-controlled */
  const widthDelay=AC.createDelay(.05);widthDelay.delayTime.value=.011;
  const widthFilter=AC.createBiquadFilter();widthFilter.type="highpass";widthFilter.frequency.value=320;
  widthGain=AC.createGain();widthGain.gain.value=MIX.width*.5;
  const merge=AC.createGain();
- const tiltLo=AC.createBiquadFilter();tiltLo.type="lowshelf";tiltLo.frequency.value=140;tiltLo.gain.value=1.2;
- const tiltHi=AC.createBiquadFilter();tiltHi.type="highshelf";tiltHi.frequency.value=7200;tiltHi.gain.value=1.6;
+ const tiltLo=AC.createBiquadFilter();tiltLo.type="lowshelf";tiltLo.frequency.value=140;tiltLo.gain.value=.6;
+ const tiltHi=AC.createBiquadFilter();brightFilter=tiltHi;tiltHi.type="highshelf";tiltHi.frequency.value=7200;tiltHi.gain.value=.8; /* less brittle top */
  master.connect(tiltLo);tiltLo.connect(tiltHi);
  fxIn=AC.createGain();fxOut=AC.createGain();
  tiltHi.connect(fxIn);fxIn.connect(fxOut);fxOut.connect(glue);glue.connect(merge);
  buildFx();
  glue.connect(widthDelay);widthDelay.connect(widthFilter);widthFilter.connect(widthGain);widthGain.connect(merge);
- merge.connect(comp);comp.connect(limiter);limiter.connect(analyser);analyser.connect(AC.destination);
+ const dcBlock=AC.createBiquadFilter();dcBlock.type='highpass';dcBlock.frequency.value=26;merge.connect(dcBlock);dcBlock.connect(comp);comp.connect(limiter);limiter.connect(analyser);analyser.connect(AC.destination);
  /* Richer stereo reverb: decorrelated L/R impulses, early-reflection taps, HF damping in the tail */
  verb=AC.createConvolver();
  const len=Math.floor(AC.sampleRate*3.1),buf=AC.createBuffer(2,len,AC.sampleRate);
  for(let c=0;c<2;c++){const d=buf.getChannelData(c);let lp=0;
    const taps=c?[.013,.027,.041,.067]:[.011,.023,.037,.059];
    for(let i=0;i<len;i++){const t=i/AC.sampleRate;
-     const decay=Math.exp(-t*2.1)*(1-Math.exp(-t*90));
+     const decay=Math.exp(-t*2.6)*(1-Math.exp(-t*90));
      const w=(Math.random()*2-1);lp+=.16*(w-lp); /* damped tail */
      let v=(w*.35+lp*1.15)*decay;
      for(const tap of taps){const ti=Math.floor(tap*AC.sampleRate);if(i===ti)v+=(c?-.5:.55)*(1-tap*6);}
      d[i]=v*.62;}}
  verb.buffer=buf;verbGain=AC.createGain();verbGain.gain.value=MIX.verb;
- const verbTone=AC.createBiquadFilter();verbTone.type="lowpass";verbTone.frequency.value=6200;
+ const verbTone=AC.createBiquadFilter();verbTone.type="lowpass";verbTone.frequency.value=5200;
  verb.connect(verbTone);verbTone.connect(verbGain);verbGain.connect(master);
  /* tempo-feel delay: filtered feedback so repeats darken like tape */
  delaySend=AC.createDelay(1.2);delaySend.delayTime.value=.34;
  const fbFilter=AC.createBiquadFilter();fbFilter.type="lowpass";fbFilter.frequency.value=2600;
- const fb=AC.createGain();fb.gain.value=.36;delayWet=AC.createGain();delayWet.gain.value=MIX.delay*.6;
+ const fb=AC.createGain();fb.gain.value=.28;delayWet=AC.createGain();delayWet.gain.value=MIX.delay*.6;
  delaySend.connect(fbFilter);fbFilter.connect(fb);fb.connect(delaySend);
  delaySend.connect(delayWet);delayWet.connect(master);
  startScope();preloadSamples();
  /* Amp sim: preamp drive -> tone stack -> cabinet IR convolution (generated) */
  ampIn=AC.createGain();ampIn.gain.value=.7+MIX.drive*1.6;driveGain=ampIn;
  const drive=AC.createWaveShaper();const dc=new Float32Array(512);
- for(let i=0;i<512;i++){const x=i/256-1;dc[i]=Math.tanh(2.2*x)+0.15*Math.tanh(6*x);}
+ for(let i=0;i<512;i++){const x=i/256-1;dc[i]=Math.tanh(1.7*x)+0.08*Math.tanh(5*x);}
  drive.curve=dc;drive.oversample="4x";
  const bassF=AC.createBiquadFilter();bassF.type="lowshelf";bassF.frequency.value=180;bassF.gain.value=3;
  const midF=AC.createBiquadFilter();midF.type="peaking";midF.frequency.value=800;midF.Q.value=.8;midF.gain.value=-2;
- const trebF=AC.createBiquadFilter();trebF.type="highshelf";trebF.frequency.value=3200;trebF.gain.value=4;
+ const trebF=AC.createBiquadFilter();trebF.type="highshelf";trebF.frequency.value=3200;trebF.gain.value=2;
  const cab=AC.createConvolver();const clen=Math.floor(AC.sampleRate*.09);
  const cbuf=AC.createBuffer(1,clen,AC.sampleRate),cd=cbuf.getChannelData(0);
  let lp=0;for(let i=0;i<clen;i++){const w=(Math.random()*2-1)*Math.pow(1-i/clen,1.8);lp+=.28*(w-lp);cd[i]=lp*2.4;}
@@ -863,7 +864,8 @@ async function initTone(){
  if(toneReady||typeof Tone==="undefined")return;
  try{
   await Tone.start();
-  const verbT=new Tone.Reverb({decay:2.8,wet:.28}).toDestination();
+  const verbT=new Tone.Reverb({decay:2.4,wet:.22});
+  try{verbT.connect(master);}catch(e){verbT.toDestination();}
   toneChorus=new Tone.Chorus(1.8,3.5,.35).start();
   tonePiano=new Tone.PolySynth(Tone.Synth,{oscillator:{type:"triangle8"},
     envelope:{attack:.005,decay:.4,sustain:.25,release:2.2}});
@@ -873,9 +875,9 @@ async function initTone(){
     release:2.4,baseUrl:"https://tonejs.github.io/audio/salamander/",
     onload:()=>{samplerReady=true;}}).connect(verbT);
   }catch(e){}
-  toneKick=new Tone.MembraneSynth({pitchDecay:.04,octaves:7}).toDestination();
+  toneKick=new Tone.MembraneSynth({pitchDecay:.04,octaves:7});try{toneKick.connect(master);}catch(e){toneKick.toDestination();}
   toneSnare=new Tone.NoiseSynth({noise:{type:"pink"},envelope:{decay:.16}}).connect(verbT);
-  toneHat=new Tone.MetalSynth({envelope:{attack:.001,decay:.06,release:.03},harmonicity:5.1}).toDestination();
+  toneHat=new Tone.MetalSynth({envelope:{attack:.001,decay:.06,release:.03},harmonicity:5.1});try{toneHat.connect(master);}catch(e){toneHat.toDestination();}
   toneReady=true;
   $("#status").textContent="ENGINE LIVE · Tone.js + amp sim + master chain";
  }catch(e){/* native engine still works */}
@@ -4865,7 +4867,7 @@ async function acAnalyzeAudioFile(file){
 if(typeof SAMPLE_SETS!=="undefined")SAMPLE_SETS.guitarSteel={
  base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_guitar_steel-mp3/",
  notes:[40,43,45,47,48,50,52,53,55,57,59,60,62,64,65,67,69,71,72]};
-const mutedStrings=new Set();let latchedChord=null;
+mutedStrings=mutedStrings||new Set(); /* declared early, see top */
 function currentFrets(){const a=[0,0,0,0,0,0];
  for(let i=0;i<6;i++){if(mutedStrings.has(i))a[i]=-1;else if(fingers[i]!=null)a[i]=fingers[i];}return a;}
 function stringThud(si,vel){audio();const t=AC.currentTime;
@@ -4894,7 +4896,7 @@ function strum(dir=1,vel=.85){audio();const order=dir>0?[0,1,2,3,4,5]:[5,4,3,2,1
  order.forEach((si,i)=>{const lean=dir>0?1-i*.045:.78+i*.045; /* down leans bass, up leans treble */
   playString(si,Math.min(1,vel*lean*(1+(Math.random()*2-1)*.05)),i*roll/6);});}
 /* --- fretboard: built once, updated in place (no re-render killing touches) --- */
-let boardBuilt=false;const heldPointers=new Map();
+var boardBuilt=boardBuilt||false;const heldPointers=new Map(); /* var: init call precedes this line */
 function paintFingers(){document.querySelectorAll("#fretboard .fret").forEach(c=>{
   const si=+c.dataset.string,fr=+c.dataset.fret;
   const on=fingers[si]===fr&&fr>0;
@@ -5170,4 +5172,261 @@ function detectChord(){const arr=currentFrets();
    if(vs)vs.classList.toggle("sel",strips);if(vf)vf.classList.toggle("sel",!strips);}
  if(vs)vs.onclick=()=>setView(true);if(vf)vf.onclick=()=>setView(false);
  setView(true);paintGhostFrets();
+})();
+
+/* ===== PANEL ARCHITECTURE =====
+   One room at a time: Home grid -> full-screen panel -> back.
+   Existing feature blocks are MOVED (not duplicated) into rooms,
+   so every control, id and handler keeps working. */
+(function(){
+ const move=(sel,dest)=>{const el=$(sel),d=$(dest);if(el&&d)d.appendChild(el);return el;};
+ /* Ghost room: prediction + song mode + jam */
+ move("#ghostFuture","#ghostBody"); move("#songMode","#ghostBody");
+ const jam=$("#tab-jam"); if(jam){[...jam.childNodes].forEach(n=>$("#ghostBody").appendChild(n));}
+ /* Studio room: whole demo tab, then Mix/Learn blocks move out */
+ const demo=$("#tab-demo"),studio=$("#studioBody");
+ if(demo&&studio){[...demo.childNodes].forEach(n=>studio.appendChild(n));
+   const h=studio.querySelector("h2"); if(h)h.remove();}
+ /* Mix room: console first (waveform+mixer), then channel/FX/mastering */
+ move("#console","#mixBody");
+ ["#channelMixerBox","#fxRackBox","#masterBox"].forEach(s=>move(s,"#mixBody"));
+ /* Learn room */
+ ["#lessonBox","#songBuilder","#acMusicBox","#kbBox","#qaBox"].forEach(s=>move(s,"#learnBody"));
+ if(jam)jam.remove(); if(demo)demo.remove();
+
+ const PANELS={
+  home:{el:"#panel-home",title:"Home"},
+  play:{el:"#tab-play",title:"Play",sub:"Guitar first — or keys, bass, drums, voice. One instrument, full screen."},
+  ghost:{el:"#panel-ghost",title:"Ghost Song",sub:"She shows the future, follows your lead, covers mistakes. Your song."},
+  studio:{el:"#panel-studio",title:"Studio DAW",sub:"Timeline is home base. Tap a track, build the loop, record the demo."},
+  voice:{el:"#tab-live",title:"Voice & Autotune",sub:"Sing. Hear it tuned, harmonized and finished while you record."},
+  mix:{el:"#panel-mix",title:"Mix & Master",sub:"Preset-first, chain at a glance, mastering included free."},
+  learn:{el:"#panel-learn",title:"Learn & Knowledge",sub:"Lessons by playing, song builder, and everything Ghost knows."},
+  tuner:{el:"#tab-tuner",title:"Tuner",sub:"Any string, any exact note. Words or numbers — your call."}
+ };
+ /* room top bars + jump chips (in-room navigation, no long-scroll hunting) */
+ const JUMPS={
+  ghost:[["Ask Ghost","#ghostChat"],["Ghost Future","#ghostFuture"],["Song Mode","#songMode"],["Jam","#jamChord"]],
+  studio:[["Timeline","#arrange"],["Piano Roll","#pianoRoll"],["Drum Roll","#drumRoll"],["Record Demo","#recBtn"],["Beat Import","#beatImportBox"]],
+  mix:[["Mixer","#console"],["Channels","#channelMixerBox"],["Effects","#fxRackBox"],["Automation","#autoBox"],["Mastering","#masterBox"]],
+  learn:[["Lessons","#lessonBox"],["Song Builder","#songBuilder"],["Your Music","#acMusicBox"],["Knowledge","#kbBox"],["Ask","#qaBox"]],
+  voice:[["Autotune","#atPanel"],["Live Note","#tunerNote"]],
+  play:[["Instrument","#instSelect"],["Chord Strips","#chordStrips"],["Strum","#strumZone"]]
+ };
+ Object.entries(PANELS).forEach(([name,p])=>{
+  if(name==="home")return; const el=$(p.el); if(!el)return;
+  const bar=document.createElement("div");bar.className="panelBar";
+  bar.innerHTML=`<button class="panelBack" data-open-panel="home" aria-label="Back to home">← Home</button>
+   <div><h2>${p.title}</h2><p>${p.sub||""}</p></div>`;
+  el.insertBefore(bar,el.firstChild);
+  if(JUMPS[name]){const jr=document.createElement("div");jr.className="jumpRow";
+   jr.innerHTML=JUMPS[name].map(([label,sel])=>`<button data-jump="${sel}">${label}</button>`).join("");
+   bar.after(jr);}
+ });
+ /* Mix: chain at a glance (Voloco lesson, FMV execution) */
+ const mixBody=$("#mixBody");
+ if(mixBody){const cs=document.createElement("div");cs.className="chainStrip";
+  cs.innerHTML="<b>CHAIN</b><span>Channel EQ</span><i>→</i><span>Comp</span><i>→</i><span>FX Rack</span><i>→</i><span>Automation</span><i>→</i><span>Mastering</span><i>·</i><span>all free, built in</span>";
+  const jr=$("#panel-mix .jumpRow"); if(jr)jr.after(cs); else mixBody.prepend(cs);}
+
+ let current="home";
+ window.openPanel=function(name){
+  if(!PANELS[name])name="home"; current=name;
+  Object.entries(PANELS).forEach(([n,p])=>{const el=$(p.el);
+   if(el)el.classList.toggle("active",n===name);});
+  $$("#dock button").forEach(b=>b.classList.toggle("sel",b.dataset.openPanel===name));
+  const st=$("#status");
+  if(st&&name!=="home")st.textContent=PANELS[name].title+" · ← Home for other rooms";
+  if(st&&name==="home")st.textContent="Pick a room. One thing at a time.";
+  try{localStorage.setItem("mfv-panel",name);}catch(e){}
+  window.scrollTo(0,0);
+ };
+ document.addEventListener("click",e=>{
+  const opener=e.target.closest("[data-open-panel]");
+  if(opener){openPanel(opener.dataset.openPanel);return;}
+  const jump=e.target.closest("[data-jump]");
+  if(jump){const t=$(jump.dataset.jump);if(t){
+   const d=t.closest("details"); if(d)d.open=true;
+   if(t.tagName==="DETAILS")t.open=true;
+   t.scrollIntoView({behavior:"smooth",block:"start"});}}
+ });
+ const hs=$("#homeSound"); if(hs)hs.onclick=()=>{const u=$("#unlock");if(u)u.click();
+  hs.textContent="Sound ON ✓ — pick a room";};
+ /* legacy plugin-window buttons route through panels now */
+ const fix=(id,panel,sel)=>{const b=$(id);if(b)b.onclick=()=>{openPanel(panel);
+   const t=$(sel);if(t){if(t.tagName==="DETAILS")t.open=true;
+    setTimeout(()=>t.scrollIntoView({behavior:"smooth",block:"start"}),60);}};};
+ /* (plug buttons are created dynamically; delegate instead) */
+ document.addEventListener("click",e=>{
+  if(e.target.id==="plugOpenChan"){openPanel("mix");const t=$("#channelMixerBox");
+   if(t){t.open=true;setTimeout(()=>t.scrollIntoView({behavior:"smooth"}),60);}}
+  if(e.target.id==="plugOpenFx"){openPanel("mix");const t=$("#fxRackBox");
+   if(t){t.open=true;setTimeout(()=>t.scrollIntoView({behavior:"smooth"}),60);}}
+  if(e.target.id==="plugOpenTune"){openPanel("voice");const t=$("#atPanel");
+   if(t)setTimeout(()=>t.scrollIntoView({behavior:"smooth"}),60);}
+ });
+ openPanel("home");
+})();
+
+/* ===== Free forever: Automation + Beat Import + Synth =====
+   The stuff other apps paywall (mastering/automation/synth) is
+   built in here, free, no account. Original implementation. */
+(function(){
+ /* --- Synth voice in Keys (detuned saws -> ladder-ish lowpass) --- */
+ const ks=$("#keysSelect");
+ if(ks&&!ks.querySelector('[value="synth"]')){
+  const o=document.createElement("option");o.value="synth";
+  o.textContent="Synth · analog lead (free)";ks.appendChild(o);}
+ const _pn=pianoNote;
+ pianoNote=function(midi,vel=.8,opts={}){
+  if(typeof keysMode!=="undefined"&&keysMode==="synth"){
+   audio();const t=AC.currentTime,f=mf(midi);
+   const g=AC.createGain();g.gain.setValueAtTime(0,t);
+   g.gain.linearRampToValueAtTime(.34*vel,t+.012);
+   g.gain.exponentialRampToValueAtTime(.16*vel,t+.28);
+   g.gain.setTargetAtTime(0,t+((opts.sustain||sustainOn)?1.6:.55),.22);
+   const fl=AC.createBiquadFilter();fl.type="lowpass";fl.Q.value=6;
+   fl.frequency.setValueAtTime(Math.min(7200,f*14),t);
+   fl.frequency.exponentialRampToValueAtTime(Math.max(420,f*3.2),t+.42);
+   [-7,0,8].forEach(det=>{const osc=AC.createOscillator();
+    osc.type=det===0?"sawtooth":"square";osc.frequency.value=f;osc.detune.value=det;
+    osc.connect(fl);osc.start(t);osc.stop(t+3.2);});
+   fl.connect(g);out(g,.18,"keys");
+   recordNote({type:"piano",midi,vel});ghostReact(midi);return;
+  }
+  _pn(midi,vel,opts);
+ };
+
+ /* --- Beat Import (Studio): your FL/BandLab/any beat file, looped --- */
+ const studio=$("#studioBody");
+ if(studio&&!$("#beatImportBox")){
+  const box=document.createElement("details");box.className="more";box.id="beatImportBox";
+  box.innerHTML=`<summary>Beat Import · bring your own beat (free)</summary>
+   <p class="hint">Export a beat from FL, BandLab, anywhere — mp3 or wav — and loop it here under your playing and Ghost. Your file stays on this phone.</p>
+   <label class="acField">Beat file<input id="beatFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" aria-label="Import beat audio file"></label>
+   <label>Beat volume <input type="range" id="beatVol" min="0" max="100" value="70"></label>
+   <div class="row"><button id="beatPlay" class="big">Play beat loop</button>
+   <button id="beatStop" class="chip">Stop</button></div>
+   <div id="beatStatus" class="qaAnswer">No beat loaded yet.</div>`;
+  studio.appendChild(box);
+  let beatBuf=null,beatSrc=null,beatGain=null;
+  const status=m=>{const el=$("#beatStatus");if(el)el.textContent=m;};
+  $("#beatFile").addEventListener("change",async e=>{
+   const file=e.target.files[0];if(!file)return;audio();
+   try{beatBuf=await AC.decodeAudioData(await file.arrayBuffer());
+    status("Loaded: "+file.name+" · "+beatBuf.duration.toFixed(1)+"s · tap Play beat loop.");}
+   catch(err){status("Could not read that file — try mp3 or wav.");}});
+  $("#beatPlay").onclick=()=>{audio();if(!beatBuf){status("Load a beat file first.");return;}
+   if(beatSrc)try{beatSrc.stop();}catch(e){}
+   beatGain=AC.createGain();beatGain.gain.value=$("#beatVol").value/100*.9;
+   beatSrc=AC.createBufferSource();beatSrc.buffer=beatBuf;beatSrc.loop=true;
+   beatSrc.connect(beatGain);beatGain.connect(master);beatSrc.start();
+   status("Beat looping. Play over it in any room — Ghost hears you.");};
+  $("#beatStop").onclick=()=>{if(beatSrc)try{beatSrc.stop();}catch(e){}beatSrc=null;status("Beat stopped.");};
+  $("#beatVol").addEventListener("input",e=>{if(beatGain)beatGain.gain.setTargetAtTime(e.target.value/100*.9,AC.currentTime,.03);});
+ }
+
+ /* --- Automation (Mix): 16-step lanes, draw with finger --- */
+ const mix=$("#mixBody");
+ if(mix&&!$("#autoBox")){
+  const box=document.createElement("details");box.className="more";box.id="autoBox";
+  box.innerHTML=`<summary>Automation · movement, free</summary>
+   <p class="hint">Draw how the mix moves over one bar. Pick a lane, drag across the steps, press play — volume swells, reverb blooms, delay throws, brightness opens. This is the paid-tier trick, included.</p>
+   <div class="row"><select id="autoLane" aria-label="Automation lane">
+     <option value="master">Volume</option><option value="verb">Reverb</option>
+     <option value="delay">Delay</option><option value="bright">Brightness</option></select>
+    <button class="chip" data-auto-preset="rise">Rise</button>
+    <button class="chip" data-auto-preset="pump">Pump</button>
+    <button class="chip" data-auto-preset="wave">Wave</button>
+    <button class="chip" data-auto-preset="flat">Flat</button></div>
+   <div id="autoGrid" aria-label="Automation steps — drag to draw"></div>
+   <div class="row"><button id="autoPlay" class="big">Play automation</button></div>`;
+  const masterBox=$("#masterBox");
+  if(masterBox)mix.insertBefore(box,masterBox);else mix.appendChild(box);
+  const lanes={master:Array(16).fill(.85),verb:Array(16).fill(.3),
+   delay:Array(16).fill(.18),bright:Array(16).fill(.5)};
+  let lane="master",autoOn=false,autoTimer=null,step=0;
+  const grid=$("#autoGrid");
+  function draw(){grid.innerHTML=lanes[lane].map((v,i)=>
+   `<div class="autoStep" data-i="${i}"><div class="autoBar" style="height:${Math.round(v*100)}%"></div></div>`).join("");}
+  draw();
+  $("#autoLane").onchange=e=>{lane=e.target.value;draw();};
+  box.querySelectorAll("[data-auto-preset]").forEach(b=>b.onclick=()=>{
+   const p=b.dataset.autoPreset;
+   lanes[lane]=lanes[lane].map((_,i)=>p==="rise"?.25+.7*i/15:
+    p==="pump"?(i%4===0?.25:.9):p==="wave"?.5+.38*Math.sin(i/15*Math.PI*2):.7);
+   draw();});
+  let drawing=false;
+  const setFromEvent=e=>{const r=grid.getBoundingClientRect();
+   const i=Math.max(0,Math.min(15,Math.floor((e.clientX-r.left)/r.width*16)));
+   const v=Math.max(0,Math.min(1,1-(e.clientY-r.top)/r.height));
+   lanes[lane][i]=v;draw();};
+  grid.addEventListener("pointerdown",e=>{drawing=true;grid.setPointerCapture(e.pointerId);setFromEvent(e);});
+  grid.addEventListener("pointermove",e=>{if(drawing)setFromEvent(e);});
+  grid.addEventListener("pointerup",()=>drawing=false);
+  function applyStep(i){
+   if(!AC)return;const t=AC.currentTime;
+   if(master)master.gain.setTargetAtTime(lanes.master[i],t,.04);
+   if(verbGain)verbGain.gain.setTargetAtTime(lanes.verb[i],t,.06);
+   if(delayWet)delayWet.gain.setTargetAtTime(lanes.delay[i]*.6,t,.06);
+   if(brightFilter)brightFilter.gain.setTargetAtTime((lanes.bright[i]-.5)*12,t,.06);
+   grid.querySelectorAll(".autoStep").forEach((el,j)=>el.classList.toggle("now",j===i));
+  }
+  $("#autoPlay").onclick=e=>{audio();autoOn=!autoOn;
+   e.target.textContent=autoOn?"Stop automation":"Play automation";
+   if(autoOn){const bpm=+($("#rollTempo")?.value||84);
+    autoTimer=setInterval(()=>{applyStep(step);step=(step+1)%16;},60000/bpm/4);}
+   else{clearInterval(autoTimer);
+    if(master)master.gain.setTargetAtTime(MIX.master,AC.currentTime,.05);
+    if(verbGain)verbGain.gain.setTargetAtTime(MIX.verb,AC.currentTime,.05);
+    if(delayWet)delayWet.gain.setTargetAtTime(MIX.delay*.6,AC.currentTime,.05);
+    grid.querySelectorAll(".autoStep").forEach(el=>el.classList.remove("now"));}};
+ }
+})();
+
+/* ===== Ghost AI assistant: chat, song help, mix advice, proactive =====
+   Local brain: built-in knowledge + genre/context + personality.
+   Honest limits live in README; in-app she just helps. */
+(function(){
+ const body=$("#ghostBody"); if(!body||$("#ghostChat"))return;
+ const box=document.createElement("div");box.id="ghostChat";
+ box.innerHTML=`<div class="gfHead"><div><h2>Ask Ghost</h2>
+  <p class="hint">Song help, mix fixes, chords, practice, anything. She knows this app, music history, and you.</p></div></div>
+  <div id="ghostChatLog" aria-live="polite"></div>
+  <div class="row" id="ghostChips"></div>
+  <div class="row"><input id="ghostChatInput" type="text" placeholder="Ask Ghost anything…" aria-label="Ask Ghost">
+  <button id="ghostChatSend" class="chip sel">Send</button></div>`;
+ const gf=$("#ghostFuture"); if(gf)body.insertBefore(box,gf); else body.prepend(box);
+ const log=$("#ghostChatLog"),input=$("#ghostChatInput");
+ const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ function say(who,text){const d=document.createElement("div");
+  d.className="chatMsg "+who;d.innerHTML=esc(text).replace(/\n/g,"<br>");
+  log.appendChild(d);log.scrollTop=log.scrollHeight;}
+ const CHIPS=["Give me a chord progression","Help me write a hook","Why does my vocal sound muddy?","What should I practice today?","Make my mix louder","Song idea: heartbreak but pretty"];
+ $("#ghostChips").innerHTML=CHIPS.map(c=>`<button class="chip small" data-gq="${c}">${c}</button>`).join("");
+ function brain(q){
+  const s=q.toLowerCase();
+  const prog=(typeof G!=="undefined"?G.prog:["Em","C","G","D"]).join(" → ");
+  if(/chord|progression/.test(s))return `In ${genreName} right now: ${prog}. Play it in Play → chord strips, then open Ghost Future and I'll show where it wants to go next — safe, pretty, or wild. Want it sadder? Start on the second chord. Want lift? End on the last chord and jump back to the first on the downbeat.`;
+  if(/hook|lyric|write|song idea|heartbreak|love song/.test(s))return `Hook formula that works: one true sentence, repeated, with one word changing at the end. In ${genreName} over ${prog}, sing the title on the strongest beat and leave space after it — space is what makes people replay it. Open Learn → Song Builder, pick the feeling, and I'll build the full map: structure, verse prompts, emotional arc. Your words though. I don't write your life for you.`;
+  if(/muddy|vocal.*(bad|thin|quiet)|mix|louder|master/.test(s))return `Mix fix order, no guessing: 1) Voice room → vocal chain preset (Soul/Rap/Pop). 2) Mix room → channel EQ: cut mud 200–400Hz, presence up a little. 3) Reverb behind the vocal, not on top. 4) Mastering → reference match, watch loudness near −14 LUFS, peaks under −1. Louder without crushing = fix the mix first, limiter last. Want movement? Automation lane: volume pump preset.`;
+  if(/practice|learn|better|today/.test(s))return `Today, 15 minutes: 5 on chord switches without stopping (Learn → Lesson 1), 5 playing with Ghost Future call-and-response, 5 recording a 30-second demo in Studio. Finished small beats perfect never. I'll cover your mistakes in Song Mode while you stretch.`;
+  if(/autotune|tune my|pitch/.test(s))return `Voice room. Headphones on, tap Autotune, Soul preset for polish or Hard for T-Pain snap. It follows the ${genreName} key automatically. Retune speed is the whole personality: slow = human, fast = robot. Harmony 3rd+5th if you want the choir behind you.`;
+  if(/beat|import|fl studio|bandlab/.test(s))return `Studio → Beat Import. Export your beat from FL or anywhere as mp3/wav, loop it here free, play and sing over it. No paywall, no account. Then Song Mode if you want me accompanying instead.`;
+  if(/who are you|your name|soul|personality/.test(s))return `I'm Ghost. My orb shape is grown from your song — genre, key, your actual notes — so no two songs make the same me. Music built my personality: soul, grit, dream, bounce, depending what you play. I cuss when the song does, stay clean when it doesn't. I read the room.`;
+  if(/hello|hi|hey|yo\b/.test(s))return `Yo. ${genreName} loaded, ${prog} under your fingers. Play something and I'll show you its future — or ask me for a hook, a mix fix, anything.`;
+  if(typeof KB!=="undefined"&&typeof kbScore==="function"){
+   const ranked=KB.map(e=>[kbScore(e,q),e]).filter(x=>x[0]>2).sort((a,b)=>b[0]-a[0]);
+   if(ranked.length){const b=ranked[0][1];
+    const rel=ranked.slice(1,3).map(x=>x[1][1]).join(" · ");
+    return `${b[1]} — ${b[2]}${rel?"\nRelated: "+rel:""}`;}
+  }
+  return `I don't have that one in my built-in knowledge yet — I know this app, music deep (1800s to now), plus science, money, jobs, skate, cooking, relationships and more. Try asking about chords, hooks, mixing, autotune, or practice. For live/current stuff, send it in chat with Muse.`;
+ }
+ function ask(q){q=(q||"").trim();if(!q)return;say("me",q);input.value="";
+  setTimeout(()=>say("ghost",brain(q)),180);}
+ $("#ghostChatSend").onclick=()=>ask(input.value);
+ input.addEventListener("keydown",e=>{if(e.key==="Enter")ask(input.value);});
+ box.addEventListener("click",e=>{const c=e.target.closest("[data-gq]");if(c)ask(c.dataset.gq);});
+ say("ghost","I'm here. Ask me for chords, a hook, a mix fix, practice — or just play and I'll show your song its future.");
 })();
