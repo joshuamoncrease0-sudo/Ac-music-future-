@@ -38,6 +38,27 @@
   <button data-inst="drums" class="chip"> Drums</button>
  </div>
 
+ <div id="ghostFuture" aria-label="Ghost Future prediction">
+  <div class="gfHead"><div><h2>Ghost Future</h2><p class="hint">Play anything — touch, voice, or your real instrument in Live. Ghost hears where your song wants to go and shows it ahead of the playhead.</p></div>
+   <select id="gfDifficulty" aria-label="Ghost difficulty">
+    <option value="easy">Easy · pretty</option><option value="medium" selected>Medium</option>
+    <option value="hard">Hard</option><option value="extra">Extra hard · still pretty</option>
+   </select></div>
+  <canvas id="gfCanvas" width="720" height="240" aria-label="Ghost notes ahead of the playhead"></canvas>
+  <div id="gfWhy" class="qaAnswer">Play 3–4 notes and Ghost will show three futures: safe, pretty, and wild — with confidence, and why.</div>
+  <div id="gfPaths" class="gfPaths"></div>
+  <div class="row gfActions">
+   <button id="gfHear" class="big">Hear future</button>
+   <button id="gfKeep" class="big">Keep future</button>
+   <button id="gfCall" class="chip">Call &amp; response</button>
+  </div>
+  <details class="more" id="gfMore"><summary>Ghost brain · learning profile</summary>
+   <div id="gfProfile" class="hint">Ghost learns your habits on this phone only.</div>
+   <div class="row"><button id="gfAutoHear" class="chip">Auto-hear: off</button>
+   <button id="gfForget" class="chip">Forget my patterns</button></div>
+   <p class="hint">Built in, free, no plugins. Prediction blends genre theory, chord motion, motif memory, and your own past moves. Confidence is a guide, not a promise — the wild path is there to break your habits beautifully.</p>
+  </details>
+ </div>
  <div id="view-guitar" class="view">
   <div class="hint">Chords: hold fingers (2 = Em, 3 = G), swipe STRUM with the other hand. Lead: play a fret, drag ↑ to bend, shake for vibrato, slide across frets, tap higher fret = hammer-on, lift = pull-off, light touch at top edge = harmonic </div>
   <div class="row">

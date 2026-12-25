@@ -244,7 +244,7 @@ function drum(kind,vel=.9,opts={}){
    if(kind==="kick"||kind==="snare")drumLayer({f0:kind==="kick"?120:190,f1:kind==="kick"?44:140,
      dur:kind==="kick"?.28:.16,vel:vel*.28,when,wet:K.room*.6});
    if(!opts.noRecord)recordNote({type:"drum",kind,midi:36,vel});
-   if(!opts.noGhost)ghostReact(48);
+   if(!opts.noGhost)ghostReact(48,"drum");
    return;
  }
  vel=Math.max(.03,Math.min(1.15,vel));
@@ -285,7 +285,7 @@ function drum(kind,vel=.9,opts={}){
    setTimeout(()=>gains.forEach(g=>activeCymbals.delete(g)),dur*1000+200);
  }
  if(!opts.noRecord)recordNote({type:"drum",kind,midi:36,vel});
- if(!opts.noGhost)ghostReact(48);
+ if(!opts.noGhost)ghostReact(48,"drum");
 }
 function drumTechnique(kind,vel,tech){
  audio();
@@ -742,8 +742,8 @@ function jamStep(){
  $$("#jamBars span").forEach((s,i)=>s.classList.toggle("on",i===jamBar%4));
  const c=CHORDS[chordName];
  if(c){ // backing: root bass + soft chord strum
-   pluck(c.root-12,.8,{bass:true});
-   c.f.forEach((fr,si)=>{if(fr>=0)setTimeout(()=>pluck(OPEN[si]+fr,.32,{palm:false}),beat*1000);});
+   pluck(c.root-12,.8,{bass:true,noGhost:true});
+   c.f.forEach((fr,si)=>{if(fr>=0)setTimeout(()=>pluck(OPEN[si]+fr,.32,{palm:false,noGhost:true}),beat*1000);});
  }
  if(jamBar%4===0)drum("crash",.55,{noRecord:true,noGhost:true});
  if(jamBar%4===3){["tomHi","tomMid","tomLo"].forEach((t,i)=>
@@ -1396,8 +1396,9 @@ async function toggleMic(){
          tuneCents:Math.round(tuned.correctionCents)});
        else recordNote({type:"guitar",midi,vel:.8});
        ghostHarmonize(midi);
+       if(typeof ghostFutureObserve==="function")ghostFutureObserve(midi,"mic");
        const nx=ghostNextNotes(midi);
-       $("#liveGhost").textContent="ghost future → "+nx.map(nname).join(" · ");
+       $("#liveGhost").textContent=(typeof ghostFutureSummary==="function"&&ghostFutureSummary())||("ghost future → "+nx.map(nname).join(" · "));
      }
    }
    micRAF=requestAnimationFrame(loop);
@@ -2797,4 +2798,404 @@ function drawKB(){
  };
  $("#qaAsk").onclick=ask;
  $("#qaInput").addEventListener("keydown",e=>{if(e.key==="Enter")ask();});
+})();
+
+/* ================================================================
+   GHOST FUTURE — the core idea, hefty edition.
+   Real-time next-note / next-chord prediction from touch + live mic.
+   Three futures (safe / pretty / wild) with confidence, ghost notes
+   ahead of the playhead, hear future / keep future, call-and-response,
+   genre-aware theory + a learning profile that adapts to Ac's habits
+   (localStorage, on-device only). Built in, free, no plugins.
+   ================================================================ */
+/* GF-LOGIC-START */
+const GF_DIFF={
+ easy:{len:4,leap:7,chromatic:0,ext:0,label:"Easy"},
+ medium:{len:6,leap:9,chromatic:0,ext:.4,label:"Medium"},
+ hard:{len:8,leap:12,chromatic:.25,ext:.8,label:"Hard"},
+ extra:{len:8,leap:14,chromatic:.7,ext:1.2,label:"Extra hard"}};
+const gfPc=m=>((m%12)+12)%12;
+function gfEmptyProfile(){return{v:1,total:0,pc:{},pcTrans:{},intTrans:{},chordTrans:{},
+ genres:{},kept:0,callWins:0,callTries:0,sessions:0,lastAt:0};}
+function gfBump(obj,key,amt){obj[key]=(obj[key]||0)+(amt||1);}
+function gfLearn(profile,prevMidi,midi,prevInterval,genreName){
+ profile.total++;
+ gfBump(profile.pc,gfPc(midi));
+ if(prevMidi!==null&&prevMidi!==undefined){
+   gfBump(profile.pcTrans,gfPc(prevMidi)+">"+gfPc(midi));
+   if(prevInterval!==null&&prevInterval!==undefined)
+     gfBump(profile.intTrans,prevInterval+">"+(midi-prevMidi));
+ }
+ if(genreName)gfBump(profile.genres,genreName);
+ if(profile.total>6000){ /* gentle forgetting so recent Ac outweighs old Ac */
+   for(const bag of[profile.pc,profile.pcTrans,profile.intTrans,profile.chordTrans])
+     for(const k in bag){bag[k]*=.5;if(bag[k]<.05)delete bag[k];}
+   profile.total=3000;
+ }
+ return profile;
+}
+function gfChordTones(chord){ /* {rootPc,minor,ext} -> pitch classes */
+ const iv=chord.minor?[0,3,7,10,14,17]:[0,4,7,11,14,17];
+ return iv.map(i=>(chord.rootPc+i)%12);
+}
+function gfCandidateScore(ctx,cand){
+ /* ctx: {last,prevInterval,history,profile,genre,diff,step,path} */
+ const{last,history,profile,genre,diff,step,path}=ctx;
+ const pc=gfPc(cand),interval=cand-last,abs=Math.abs(interval);
+ const chord=genre.prog[(genre.bar+Math.floor(step/2))%genre.prog.length]||genre.prog[0];
+ const tones=gfChordTones(chord);
+ const inScale=genre.scalePcs.includes(pc);
+ let s=0;const why=[];
+ if(inScale)s+=2.2;else{s-=2.6-diff.chromatic*2.2;if(diff.chromatic>.4)why.push("chromatic color note");}
+ if(tones.slice(0,3).includes(pc)){s+=1.7;why.push("lands on a "+chord.name+" chord tone");}
+ else if(tones.slice(3).includes(pc)){s+=.7*diff.ext;if(diff.ext>.3)why.push("pretty extension (9/11 color)");}
+ if(pc===genre.rootPc){s+=step>=2?.9:.25;why.push("resolves home to "+NAMES[pc]);}
+ if(abs===0)s-=.8;
+ if(abs===1||abs===2){s+=2.1;why.push("smooth step, easy to sing");}
+ if(abs===3||abs===4)s+=.75;
+ if(abs===5||abs===7){s+=.15;why.push("open leap, lifts the line");}
+ if(abs>7)s-=(abs-7)*.6;
+ const center=history.reduce((a,b)=>a+b,0)/history.length;
+ s-=Math.abs(cand-center)*.07; /* stay in the register you are singing in */
+ if(ctx.prevInterval&&Math.sign(interval)!==Math.sign(ctx.prevInterval)&&abs>4&&Math.abs(ctx.prevInterval)>4)s-=1.1; /* no ping-pong */
+ if(abs>diff.leap)s-=3;
+ if(abs>9)s-=(abs-9)*.35;
+ /* contour: keep climbing briefly, then turn — melodies breathe */
+ const prev=ctx.prevInterval||0;
+ if(prev>0&&interval>0)s+=step<2?.5:-.4;
+ if(prev>0&&interval<0&&step>=2){s+=.6;why.push("turns back down after the climb");}
+ if(prev<0&&interval>0&&step>=2)s+=.45;
+ /* learned habits */
+ const pcT=profile.pcTrans[gfPc(last)+">"+pc]||0;
+ if(pcT){s+=Math.min(1.8,Math.log1p(pcT)*.8);why.push("you make this move a lot");}
+ const intT=profile.intTrans[prev+">"+interval]||0;
+ if(intT){s+=Math.min(1.5,Math.log1p(intT)*.7);why.push("your hands love this interval");}
+ const pcCount=profile.pc[pc]||0;
+ if(pcCount)s+=Math.min(.7,Math.log1p(pcCount)*.22);
+ /* motif memory: if the last intervals appeared before, continue them */
+ const ints=[];for(let i=1;i<history.length;i++)ints.push(history[i]-history[i-1]);
+ if(ints.length>=2&&path.length===0){
+   const tail=ints.slice(-2).join(",");
+   for(let i=0;i+2<ints.length;i++){
+     if(ints.slice(i,i+2).join(",")===tail&&ints[i+2]===interval){
+       s+=1.6;why.push("repeats your motif — instant hook");break;}
+   }
+ }
+ /* avoid dull loops inside one path */
+ const repeats=path.filter(m=>m===cand).length;
+ s-=repeats*1.1;
+ if(path.length>=2&&path[path.length-1]===path[path.length-2]&&cand===last)s-=1.6;
+ return{score:s,why};
+}
+function gfPredict(history,profile,genre,difficulty){
+ const diff=GF_DIFF[difficulty]||GF_DIFF.medium;
+ if(!history||!history.length)return{paths:[],chords:[]};
+ const last=history[history.length-1];
+ const prevInterval=history.length>1?last-history[history.length-2]:0;
+ /* beam search: keep diverse beams, then label safe/pretty/wild */
+ let beams=[{notes:[],score:0,why:[]}];
+ for(let step=0;step<diff.len;step++){
+   const next=[];
+   for(const beam of beams){
+     const from=beam.notes.length?beam.notes[beam.notes.length-1]:last;
+     const pInt=beam.notes.length>1?beam.notes[beam.notes.length-1]-beam.notes[beam.notes.length-2]
+       :(beam.notes.length?beam.notes[0]-last:prevInterval);
+     for(let cand=from-diff.leap;cand<=from+diff.leap;cand++){
+       if(cand<36||cand>88)continue;
+       const r=gfCandidateScore({last:from,prevInterval:pInt,history,profile,genre,diff,step,path:beam.notes},cand);
+       next.push({notes:[...beam.notes,cand],score:beam.score+r.score,
+         why:[...new Set([...beam.why,...r.why])].slice(0,3)});
+     }
+   }
+   next.sort((a,b)=>b.score-a.score);
+   const kept=[];
+   for(const b of next){
+     if(kept.length>=14)break;
+     const key=b.notes.join(",");
+     if(kept.some(k=>k.notes.join(",")===key))continue;
+     /* diversity: don't let one first-note own the whole beam */
+     if(kept.filter(k=>k.notes[0]===b.notes[0]).length>=5)continue;
+     kept.push(b);
+   }
+   beams=kept;
+ }
+ /* pick 3 meaningfully different futures */
+ const picks=[];
+ for(const b of beams){
+   if(picks.length>=3)break;
+   const first=b.notes[0];
+   if(picks.some(p=>Math.abs(p.notes[0]-first)<2&&p.notes.join()===b.notes.join()))continue;
+   if(picks.length&&picks.every(p=>p.notes[0]===first)&&beams.length>6)continue;
+   picks.push(b);
+ }
+ while(picks.length<3&&beams[picks.length])picks.push(beams[picks.length]);
+ const labels=["Safe future","Pretty future","Wild future"];
+ const avg=picks.map(p=>p.score/Math.max(1,p.notes.length));
+ const maxA=Math.max(...avg);
+ const weights=avg.map(a=>Math.exp((a-maxA)*1.15));
+ const wSum=weights.reduce((a,b)=>a+b,0)||1;
+ const paths=picks.map((p,i)=>({
+   label:labels[i]||"Future "+(i+1),notes:p.notes,
+   confidence:Math.round(100*weights[i]/wSum),
+   why:p.why.length?p.why:["stays in the genre key and sings smooth"],
+   rhythm:gfRhythm(diff,genre.bpm,i)}));
+ return{paths,chords:gfPredictChords(genre,profile)};
+}
+function gfRhythm(diff,bpm,pathIdx){
+ /* beat offsets: safe = on the beat, pretty = syncopated, wild = dotted/triplet feel */
+ const patterns=[[0,1,2,3,4,5,6,7],[0,.75,1.5,2.5,3,4,4.75,6],[0,.66,1.33,2,3.5,4.33,5.66,7]];
+ return patterns[pathIdx%3].slice(0,diff.len);
+}
+function gfPredictChords(genre,profile){
+ const cur=genre.prog[genre.bar%genre.prog.length];
+ const scored=genre.prog.map((c,i)=>{
+   let s=0;const why=[];
+   if(i===(genre.bar+1)%genre.prog.length){s+=2.4;why.push("next in your genre progression");}
+   if(c.rootPc===genre.rootPc){s+=.8;why.push("home chord");}
+   const move=(c.rootPc-cur.rootPc+12)%12;
+   if(move===7){s+=1.1;why.push("up a fifth — classic lift");}
+   if(move===5){s+=.9;why.push("down a fifth — resolves");}
+   if(move===9||move===3){s+=.5;why.push("relative major/minor glow");}
+   const learned=profile.chordTrans[cur.name+">"+c.name]||0;
+   if(learned){s+=Math.min(1.6,Math.log1p(learned));why.push("you go here often");}
+   if(c.name===cur.name)s-=1.2;
+   return{name:c.name,score:s,why:why[0]||"fits the key"};
+ }).sort((a,b)=>b.score-a.score);
+ const max=scored[0]?scored[0].score:0;
+ const w=scored.map(c=>Math.exp((c.score-max)*1.2)),sum=w.reduce((a,b)=>a+b,0)||1;
+ return scored.slice(0,3).map((c,i)=>({name:c.name,confidence:Math.round(100*w[i]/sum),why:c.why}));
+}
+/* GF-LOGIC-END */
+
+const GF={history:[],times:[],paths:[],chords:[],selected:1,difficulty:"medium",
+ autoHear:false,playing:false,call:null,lastChordAt:0,pendingChord:[],chordTimer:null,
+ profile:gfEmptyProfile()};
+try{const saved=JSON.parse(localStorage.getItem("mfv-ghost-profile")||"null");
+ if(saved&&saved.v===1)GF.profile=Object.assign(gfEmptyProfile(),saved);
+ GF.profile.sessions++;GF.profile.lastAt=Date.now();
+}catch(e){}
+try{GF.difficulty=localStorage.getItem("mfv-ghost-diff")||"medium";}catch(e){}
+function gfSave(){try{localStorage.setItem("mfv-ghost-profile",JSON.stringify(GF.profile));}catch(e){}}
+function gfGenreCtx(){
+ const prog=G.prog.map(name=>{const c=CHORDS[name];
+   return{name,rootPc:c?gfPc(c.root):0,minor:/m(?!aj)/.test(name)};});
+ return{scalePcs:[...new Set(G.scale.map(gfPc))],rootPc:prog[0].rootPc,
+   prog,bar:typeof jamBar!=="undefined"?jamBar:0,bpm:G.bpm};
+}
+function gfRefresh(){
+ const r=gfPredict(GF.history,GF.profile,gfGenreCtx(),GF.difficulty);
+ GF.paths=r.paths;GF.chords=r.chords;
+ if(GF.selected>=GF.paths.length)GF.selected=0;
+ gfRender();gfProfileText();
+}
+function ghostFutureSummary(){
+ if(!GF.paths.length)return"";
+ const p=GF.paths[GF.selected]||GF.paths[0];
+ return"ghost future → "+p.notes.map(nname).join(" · ")+" ("+p.confidence+"% · "+p.label.toLowerCase()+")";
+}
+function ghostFutureObserve(midi,source){
+ if(GF.playing||typeof midi!=="number"||midi<24||midi>96)return;
+ const now=performance.now();
+ /* strums/chords arrive as a burst: learn the chord, predict from its top note */
+ GF.pendingChord.push(midi);
+ clearTimeout(GF.chordTimer);
+ GF.chordTimer=setTimeout(()=>{
+   const burst=GF.pendingChord.splice(0);
+   const uniq=[...new Set(burst)].sort((a,b)=>a-b);
+   const melody=uniq[uniq.length-1];
+   const prev=GF.history.length?GF.history[GF.history.length-1]:null;
+   const prevInt=GF.history.length>1?prev-GF.history[GF.history.length-2]:null;
+   if(uniq.length>=3){ /* chord event */
+     const name=typeof detectChord==="function"?detectChord():null;
+     if(name&&CHORDS[name]){
+       const lastChord=GF.lastChordName;
+       if(lastChord&&lastChord!==name)gfBump(GF.profile.chordTrans,lastChord+">"+name);
+       GF.lastChordName=name;
+     }
+   }
+   if(prev!==null&&melody===prev&&now-(GF.times[GF.times.length-1]||0)<160)return;
+   GF.history.push(melody);GF.times.push(now);
+   if(GF.history.length>64){GF.history.shift();GF.times.shift();}
+   gfLearn(GF.profile,prev,melody,prevInt,genreName);
+   gfSave();gfRefresh();
+   if(GF.call)gfCallCheck(melody);
+   else if(GF.autoHear&&GF.paths.length)gfHearFuture(false);
+ },95);
+}
+/* wrap the existing reaction hook so every touch instrument feeds Ghost */
+const _gfGhostReact=ghostReact;
+ghostReact=function(midi,source){
+ _gfGhostReact(midi);
+ if(source!=="drum")ghostFutureObserve(midi,source||"touch");
+};
+const _gfVoiceNote=voiceNote;
+voiceNote=function(midi){_gfVoiceNote(midi);ghostFutureObserve(midi,"voice");};
+
+function gfRender(){
+ const canvas=$("#gfCanvas");if(!canvas)return;
+ const dpr=window.devicePixelRatio||1;
+ const W=canvas.clientWidth||360,H=150;
+ if(canvas.width!==W*dpr){canvas.width=W*dpr;canvas.height=H*dpr;}
+ const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,W,H);
+ const grad=ctx.createLinearGradient(0,0,W,0);
+ grad.addColorStop(0,"rgba(255,255,255,.015)");grad.addColorStop(.42,"rgba(200,162,74,.05)");
+ grad.addColorStop(1,"rgba(200,162,74,.10)");
+ ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ const all=[...GF.history.slice(-8),...GF.paths.flatMap(p=>p.notes)];
+ const lo=all.length?Math.min(...all)-2:55,hi=all.length?Math.max(...all)+2:76;
+ const y=m=>H-14-((m-lo)/Math.max(6,hi-lo))*(H-34);
+ const playX=W*.40;
+ /* staff lines */
+ ctx.strokeStyle="rgba(255,255,255,.06)";ctx.lineWidth=1;
+ for(let i=0;i<5;i++){const yy=18+i*(H-36)/4;ctx.beginPath();ctx.moveTo(10,yy);ctx.lineTo(W-10,yy);ctx.stroke();}
+ /* past notes, solid */
+ const past=GF.history.slice(-8);
+ past.forEach((m,i)=>{
+   const x=18+(past.length>1?i/(past.length-1):1)*(playX-36);
+   ctx.beginPath();ctx.arc(x,y(m),5,0,7);
+   ctx.fillStyle="rgba(232,228,220,.92)";ctx.fill();
+   ctx.fillStyle="rgba(232,228,220,.55)";ctx.font="9px JetBrains Mono";
+   ctx.fillText(nname(m),x-8,y(m)-10);
+ });
+ if(past.length>1){ctx.beginPath();
+   past.forEach((m,i)=>{const x=18+i/(past.length-1)*(playX-36);
+     i?ctx.lineTo(x,y(m)):ctx.moveTo(x,y(m));});
+   ctx.strokeStyle="rgba(232,228,220,.35)";ctx.stroke();}
+ /* playhead */
+ ctx.beginPath();ctx.moveTo(playX,8);ctx.lineTo(playX,H-8);
+ ctx.strokeStyle="rgba(200,162,74,.85)";ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle="rgba(200,162,74,.9)";ctx.font="600 9px JetBrains Mono";
+ ctx.fillText("NOW",playX-11,14);ctx.fillText("GHOST FUTURE →",playX+10,14);
+ /* ghost paths ahead of the playhead */
+ const colors=["rgba(143,174,126,","rgba(200,162,74,","rgba(176,138,148,"];
+ GF.paths.forEach((p,pi)=>{
+   const sel=pi===GF.selected;
+   const pts=p.notes.map((m,i)=>[playX+26+i*((W-playX-44)/Math.max(1,p.notes.length-1||1)),y(m)]);
+   ctx.beginPath();pts.forEach((pt,i)=>i?ctx.lineTo(pt[0],pt[1]):ctx.moveTo(pt[0],pt[1]));
+   ctx.strokeStyle=colors[pi]+(sel?.75:.28)+")";ctx.lineWidth=sel?2.2:1.4;
+   ctx.setLineDash([5,5]);ctx.stroke();ctx.setLineDash([]);
+   pts.forEach((pt,i)=>{
+     const r=(sel?7:5.5)*(0.65+p.confidence/130);
+     const glow=ctx.createRadialGradient(pt[0],pt[1],0,pt[0],pt[1],r*2.6);
+     glow.addColorStop(0,colors[pi]+(sel?.55:.25)+")");glow.addColorStop(1,colors[pi]+"0)");
+     ctx.fillStyle=glow;ctx.beginPath();ctx.arc(pt[0],pt[1],r*2.6,0,7);ctx.fill();
+     ctx.beginPath();ctx.arc(pt[0],pt[1],r,0,7);
+     ctx.fillStyle=colors[pi]+(sel?.92:.5)+")";ctx.fill();
+     if(sel){ctx.fillStyle="rgba(20,18,14,.9)";ctx.font="700 8px JetBrains Mono";
+       ctx.fillText(NAMES[p.notes[i]%12],pt[0]-5,pt[1]+3);}
+   });
+ });
+ /* path cards + why */
+ const box=$("#gfPaths");
+ if(box)box.innerHTML=GF.paths.map((p,i)=>
+  `<button class="gfPath${i===GF.selected?" sel":""}" data-gf="${i}">
+    <span class="gfPathLabel">${p.label}</span>
+    <span class="gfPathNotes">${p.notes.map(nname).join(" · ")}</span>
+    <span class="gfConf"><i style="width:${p.confidence}%"></i></span>
+    <span class="gfConfNum">${p.confidence}%</span></button>`).join("");
+ if(box)box.querySelectorAll(".gfPath").forEach(b=>b.onclick=()=>{
+   GF.selected=+b.dataset.gf;gfRender();gfHearFuture(false);});
+ const why=$("#gfWhy");
+ if(why&&GF.paths.length){
+   const p=GF.paths[GF.selected];
+   const chord=GF.chords[0];
+   why.innerHTML=`<strong>${p.label} (${p.confidence}%)</strong> — ${p.why.join("; ")}.`+
+    (chord?`<br><span class="cat">Next chord</span> ${GF.chords.map(c=>c.name+" "+c.confidence+"%").join(" · ")} — ${chord.why}.`:"");
+ }
+}
+function gfProfileText(){
+ const el=$("#gfProfile");if(!el)return;
+ const topPc=Object.entries(GF.profile.pc).sort((a,b)=>b[1]-a[1]).slice(0,3)
+   .map(([pc])=>NAMES[+pc]).join(", ");
+ const topGenre=Object.entries(GF.profile.genres).sort((a,b)=>b[1]-a[1])[0];
+ el.textContent=GF.profile.total<8?
+  "Ghost is just meeting you — play a little and she starts learning your moves (on this phone only).":
+  `Ghost has heard ${Math.round(GF.profile.total)} notes from you across ${GF.profile.sessions} sessions. `+
+  `Your home notes: ${topPc||"—"}. Most-played world: ${topGenre?topGenre[0]:"—"}. `+
+  `Futures kept: ${GF.profile.kept}. Call & response: ${GF.profile.callWins}/${GF.profile.callTries}.`;
+}
+function gfHearFuture(announce=true){
+ const p=GF.paths[GF.selected];if(!p)return;
+ audio();GF.playing=true;
+ const beat=60/G.bpm;
+ p.notes.forEach((m,i)=>{
+   setTimeout(()=>{pluck(m,.72,{noRecord:true,noGhost:true});
+     if(typeof ghostSing==="function")ghostSing(m);},
+     p.rhythm[i]*beat*500);
+ });
+ const total=(p.rhythm[p.rhythm.length-1]*beat*500)+900;
+ setTimeout(()=>{GF.playing=false;},total);
+ if(announce)ghostSay("that's the "+p.label.toLowerCase()+". keep it or beat it.");
+}
+function gfKeepFuture(){
+ const p=GF.paths[GF.selected];if(!p)return;
+ audio();
+ const beat=60/G.bpm,base=recNotes.length?recNotes[recNotes.length-1].t+beat*500:0;
+ p.notes.forEach((m,i)=>recNotes.push({type:"guitar",midi:m,vel:.75,
+   t:base+p.rhythm[i]*beat*500,ghost:true}));
+ $("#demoInfo").textContent=recNotes.length+" notes — ghost future kept. Play or Save in Studio.";
+ GF.profile.kept++;gfSave();gfProfileText();
+ gfHearFuture(false);
+ ghostSay("kept. that future is yours now — it's in your demo.");
+}
+function gfCallResponse(){
+ if(!GF.paths.length){ghostSay("play me a few notes first, then I'll call and you respond");return;}
+ const p=GF.paths[GF.selected];
+ GF.profile.callTries++;gfSave();
+ GF.call={notes:p.notes.slice(),idx:0,deadline:Date.now()+16000,hits:0};
+ gfHearFuture(false);
+ $("#gfWhy").innerHTML="<strong>Call &amp; response</strong> — Ghost just sang the "+p.label.toLowerCase()+
+  ". Play it back on any instrument (or sing it in Live). Same notes, your timing.";
+ ghostSay("your turn. echo me — pretty, not perfect.");
+ setTimeout(()=>{if(GF.call){GF.call=null;
+   $("#gfWhy").innerHTML="<strong>Time.</strong> No stress — hear it again and chase it slower. Difficulty is yours to set.";
+   gfRefresh();}},16500);
+}
+function gfCallCheck(midi){
+ const c=GF.call;if(!c)return;
+ const want=c.notes[c.idx];
+ if(gfPc(midi)===gfPc(want)){c.hits++;c.idx++;
+   if(c.idx>=c.notes.length){
+     GF.call=null;GF.profile.callWins++;gfSave();
+     $("#gfWhy").innerHTML="<strong>You got it.</strong> Full echo — that's ear training working. Bump the difficulty when it feels easy.";
+     ghostSay("ECHOED. okay ear-training era is real");
+     gfProfileText();return;
+   }
+   $("#gfWhy").innerHTML=`<strong>Call &amp; response</strong> — ${c.hits}/${c.notes.length} notes. Next ghost note: ${nname(c.notes[c.idx])}.`;
+ }else{
+   $("#gfWhy").innerHTML=`<strong>Close</strong> — that was ${nname(midi)}, Ghost sang ${nname(want)}. Listen for the step size, try again.`;
+ }
+}
+(function initGhostFuture(){
+ const diff=$("#gfDifficulty");
+ if(diff){diff.value=GF.difficulty;
+   diff.onchange=()=>{GF.difficulty=diff.value;
+     try{localStorage.setItem("mfv-ghost-diff",diff.value);}catch(e){}
+     gfRefresh();ghostSay(GF_DIFF[diff.value].label+" futures. still pretty, promise.");};}
+ const hear=$("#gfHear");if(hear)hear.onclick=()=>gfHearFuture(true);
+ const keep=$("#gfKeep");if(keep)keep.onclick=gfKeepFuture;
+ const call=$("#gfCall");if(call)call.onclick=gfCallResponse;
+ const auto=$("#gfAutoHear");
+ if(auto)auto.onclick=()=>{GF.autoHear=!GF.autoHear;
+   auto.textContent="Auto-hear: "+(GF.autoHear?"on":"off");
+   auto.classList.toggle("sel",GF.autoHear);};
+ const forget=$("#gfForget");
+ if(forget)forget.onclick=()=>{GF.profile=gfEmptyProfile();GF.history=[];gfSave();
+   gfRefresh();ghostSay("clean slate. teach me again, better this time.");};
+ const genreSel=$("#genre");
+ if(genreSel)genreSel.addEventListener("change",()=>setTimeout(gfRefresh,60));
+ window.addEventListener("resize",gfRender);
+ /* seed a gentle opening future from the genre scale so the panel is alive */
+ GF.history=G.scale.slice(0,4);gfRefresh();GF.history=[];
+ gfRender();
+ /* knowledge: teach the Ask panel about the new core */
+ if(typeof KB!=="undefined"){
+   KB.push(
+   ["App","Ghost Future paths","Ghost Future shows three futures ahead of the playhead: Safe (in-key, singable), Pretty (extensions and motif repeats), and Wild (chromatic color, bigger leaps). Confidence comes from genre theory, chord tones, and your own learned habits. Tap a path to hear it, Keep future to drop it into your demo.","ghost future prediction paths confidence safe pretty wild"],
+   ["App","Hear future and Keep future","Hear future plays the selected ghost path in your genre tempo. Keep future writes those notes into the Demo Recorder so Play and Save in Studio include them. Auto-hear plays a fresh future after you play, hands-free.","hear future keep future ghost demo"],
+   ["App","Call and response ear training","Call & response: Ghost sings a future phrase, you echo it on touch instruments or your real instrument in Live. It checks pitch classes, not exact octave, so guitar, keys, bass and voice all count. Raise difficulty for longer, wilder phrases.","call response ear training echo ghost"],
+   ["App","How Ghost learns you","Ghost keeps a small profile on this phone only: favorite notes, interval moves, chord changes, genres, kept futures and call-and-response score. Old habits gently fade so recent you wins. Forget my patterns in the Ghost brain menu wipes it.","ghost learns profile habits privacy forget"]);
+   if(typeof drawKB==="function")drawKB();
+ }
 })();
