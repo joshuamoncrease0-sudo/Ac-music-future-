@@ -5089,3 +5089,85 @@ function detectChord(){const arr=currentFrets();
   if(ok)return name;}
  const held=Object.keys(fingers).length;
  return held?held+" finger"+(held>1?"s":"")+" — strum it":"Open strings";}
+
+/* ===== Guitar breakthrough: two-hand phone guitar =====
+   Left hand holds chord (strips or fretboard), right hand strums/picks.
+   Chord strips (GarageBand model) + finger numbers + arpeggio picking +
+   ghost notes glowing on the fretboard + capo + tunings. */
+(function(){const wrap=$("#chordStrips");if(!wrap)return;
+ let capo=0,ghostFret=true;
+ const TUNINGS={standard:[40,45,50,55,59,64],dropD:[38,45,50,55,59,64],
+  half:[39,44,49,54,58,63],dadgad:[38,45,50,55,57,62],openG:[38,43,50,55,59,62],
+  yellow:[40,45,47,55,59,63]};
+ function applyTuning(){const t=TUNINGS[$("#gTuningSel")?.value||"standard"];
+  for(let i=0;i<6;i++)OPEN[i]=t[i]+capo;paintFingers();paintGhostFrets();}
+ const capoSel=$("#capoSel");if(capoSel)capoSel.onchange=()=>{capo=+capoSel.value;applyTuning();
+   techSay(capo?"capo "+capo+" — same shapes, higher key":"capo off");};
+ const tunSel=$("#gTuningSel");if(tunSel)tunSel.onchange=()=>{applyTuning();
+   techSay("tuning: "+tunSel.options[tunSel.selectedIndex].text);};
+ const gt=$("#ghostFretToggle");if(gt)gt.onclick=()=>{ghostFret=!ghostFret;
+   gt.classList.toggle("sel",ghostFret);paintGhostFrets();};
+ /* finger numbers: index=1 middle=2 ring=3 pinky=4 by fret order */
+ const _paint=paintFingers;
+ paintFingers=function(){_paint();
+  const held=Object.entries(fingers).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+  held.forEach(([si,fr],i)=>{const c=document.querySelector(
+    `#fretboard .fret[data-string="${si}"][data-fret="${fr}"] .dot`);
+    if(c)c.textContent=Math.min(4,i+1);});
+  paintGhostFrets();};
+ function paintGhostFrets(){document.querySelectorAll("#fretboard .ghostDot").forEach(d=>d.remove());
+  if(!ghostFret||typeof G==="undefined")return;
+  const scalePcs=new Set(G.scale.map(m=>m%12));
+  document.querySelectorAll("#fretboard .fret").forEach(c=>{
+   const si=+c.dataset.string,fr=+c.dataset.fret;if(fr===0||fingers[si]===fr)return;
+   if(scalePcs.has((OPEN[si]+fr)%12)){const d=document.createElement("span");
+     d.className="ghostDot";c.appendChild(d);}});}
+ window.paintGhostFrets=paintGhostFrets;
+ /* chord strips */
+ function buildStrips(){wrap.innerHTML="";
+  const chords=(typeof G!=="undefined"?G.prog:["Em","C","G","D"]).slice(0,4);
+  chords.forEach(name=>{const strip=document.createElement("div");
+   strip.className="chordStrip";strip.dataset.chord=name;
+   strip.innerHTML=`<div class="csName">${name}</div><div class="csStrings">${
+     [0,1,2,3,4,5].map(si=>`<div class="csString${CHORDS[name].f[si]<0?" muted":""}"
+       data-string="${si}" style="--sw:${1+(5-si)*.55}px"></div>`).join("")}</div>
+     <div class="csHint">SWIPE · TAP TOP = FULL</div>`;
+   const pointers=new Map();
+   const setChord=()=>{fingers={};mutedStrings.clear();
+     CHORDS[name].f.forEach((fr,si)=>{if(fr>0)fingers[si]=fr;else if(fr<0)mutedStrings.add(si);});
+     latchedChord=name;const cn=$("#chordName");if(cn)cn.textContent=name;
+     document.querySelectorAll(".chordStrip").forEach(x=>x.classList.toggle("active",x===strip));
+     paintFingers();};
+   strip.addEventListener("pointerdown",e=>{e.preventDefault();audio();setChord();
+     try{strip.setPointerCapture(e.pointerId);}catch(err){}
+     const r=strip.getBoundingClientRect();
+     if(e.clientY-r.top<48){strum(1,.82);return;} /* tap top = full chord */
+     pointers.set(e.pointerId,{x:e.clientX,t:performance.now()});});
+   strip.addEventListener("pointermove",e=>{const p=pointers.get(e.pointerId);if(!p)return;
+     const r=strip.getBoundingClientRect(),now=performance.now();
+     const x0=(p.x-(r.left+10))/(r.width-20)*6,x1=(e.clientX-(r.left+10))/(r.width-20)*6;
+     const speed=Math.abs(e.clientX-p.x)/Math.max(1,now-p.t);
+     const vel=Math.max(.2,Math.min(1,.3+speed*.5));
+     const lo=Math.min(x0,x1),hi=Math.max(x0,x1);
+     for(let si=0;si<6;si++)if(si+.5>lo&&si+.5<=hi||si+.5<hi&&si+.5>=lo){
+       playString(si,vel);
+       const el=strip.querySelector(`.csString[data-string="${si}"]`);
+       if(el){el.classList.add("ringing");setTimeout(()=>el.classList.remove("ringing"),260);}}
+     p.x=e.clientX;p.t=now;});
+   const end=e=>{const p=pointers.get(e.pointerId);pointers.delete(e.pointerId);
+     if(p&&performance.now()-p.t<240){ /* tap = pick nearest string (arpeggio) */
+       const r=strip.getBoundingClientRect();
+       const si=Math.max(0,Math.min(5,Math.floor((e.clientX-(r.left+10))/(r.width-20)*6)));
+       playString(si,.8);}};
+   strip.addEventListener("pointerup",end);strip.addEventListener("pointercancel",end);
+   wrap.appendChild(strip);});}
+ buildStrips();
+ const genreSel=$("#genre");if(genreSel)genreSel.addEventListener("change",()=>setTimeout(()=>{buildStrips();paintGhostFrets();},0));
+ /* view toggle: strips easy / fretboard real */
+ const vs=$("#gViewStrips"),vf=$("#gViewFret");
+ function setView(strips){wrap.style.display=strips?"grid":"none";
+   const fb=$("#fretboard");if(fb)fb.style.display=strips?"none":"block";
+   if(vs)vs.classList.toggle("sel",strips);if(vf)vf.classList.toggle("sel",!strips);}
+ if(vs)vs.onclick=()=>setView(true);if(vf)vf.onclick=()=>setView(false);
+ setView(true);paintGhostFrets();
+})();

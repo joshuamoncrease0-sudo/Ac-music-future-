@@ -601,3 +601,57 @@ input[type=range]::-webkit-slider-thumb{border-radius:2px;background:linear-grad
  font-family:var(--mono);font-size:11px;font-weight:700;color:#c9b48c}
 .strumLabel{position:absolute;right:10px;bottom:6px;font-family:var(--mono);font-size:9px;
  letter-spacing:.26em;color:rgba(232,228,220,.4);pointer-events:none}
+
+/* ===== Spacious pro materials (Ac: cramped/plasticky priority) =====
+   Matte, flat, generous air. Fewer boxes, hairlines only where signal flows. */
+body{font-size:15px;line-height:1.5}
+main{padding:14px 20px 0;max-width:680px}
+#console{padding:0 20px;max-width:680px;margin-top:16px}
+.tab{padding-bottom:56px}
+h2{margin:36px 0 12px;font-size:14px}
+.seqTitle{margin:36px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.12em}
+.row{margin:20px 0;gap:10px}
+.hint{font-size:13px;line-height:1.65;max-width:56ch}
+details.help,details.more{margin:18px 0;padding:0 18px;border-color:#2e2e33;background:#202023}
+details.help summary,details.more summary{padding:16px 0}
+select,button{padding:11px 14px}
+.big{padding:18px}
+.chip{padding:10px 14px}
+label{margin:20px 0}
+#ghostFuture,#songMode{padding:24px;margin:24px 0}
+#atPanel{padding:24px;margin:24px 0}
+.anatomy{padding:24px}
+.qaAnswer{padding:18px}
+header{padding:12px 16px;background:linear-gradient(180deg,#2b2b2f,#232327)}
+#status{padding:12px 20px 0}
+.consoleTop{padding:14px 16px}
+.mixerToggle{padding:14px}
+nav button{padding:15px 2px;font-size:12px}
+.drumPad{min-height:118px}
+#piano{height:292px}
+#chordName{font-size:34px;margin:22px 0 14px}
+#strumZone{height:240px}
+.strumLane{height:40px}
+#fretboard .string{height:58px}
+/* chord strips: GarageBand Smart Guitar model, FMV soul */
+#chordStrips{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 6px}
+.chordStrip{position:relative;height:264px;border-radius:6px;overflow:hidden;touch-action:none;user-select:none;
+ background:linear-gradient(180deg,#3a2817,#2a1c0f 55%,#1d1208);border:1px solid #120b05;
+ box-shadow:inset 0 1px 0 rgba(255,220,180,.16),inset 0 -24px 36px rgba(0,0,0,.55)}
+.chordStrip::before{content:"";position:absolute;inset:0;opacity:.45;pointer-events:none;
+ background:repeating-linear-gradient(94deg,transparent 0 13px,rgba(0,0,0,.2) 13px 14px,transparent 14px 31px,rgba(255,200,150,.045) 31px 32px)}
+.chordStrip .csName{position:absolute;top:0;left:0;right:0;padding:12px 4px;text-align:center;
+ font-family:var(--mono);font-size:17px;font-weight:700;color:#f0e2c8;letter-spacing:.04em;
+ background:linear-gradient(180deg,rgba(0,0,0,.5),transparent);z-index:2}
+.chordStrip .csStrings{position:absolute;left:10px;right:10px;top:52px;bottom:16px;display:flex;justify-content:space-between}
+.chordStrip .csString{width:var(--sw,2px);border-radius:2px;position:relative;
+ background:linear-gradient(180deg,#cfccc4,#8a8780);box-shadow:1px 0 3px rgba(0,0,0,.65)}
+.chordStrip .csString.muted{opacity:.25}
+.chordStrip .csString.ringing{filter:brightness(1.7);box-shadow:0 0 8px rgba(232,220,190,.65)}
+.chordStrip.active{outline:2px solid rgba(232,163,61,.65);outline-offset:-2px}
+.chordStrip .csHint{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-family:var(--mono);
+ font-size:8px;letter-spacing:.2em;color:rgba(240,226,200,.45);z-index:2}
+@media(max-width:420px){main,#console{padding-left:16px;padding-right:16px}
+ #chordStrips{gap:7px}.chordStrip{height:236px}}
+#fretboard .ghostDot{position:absolute;inset:0;margin:auto;width:11px;height:11px;border-radius:50%;
+ background:rgba(232,163,61,.4);box-shadow:0 0 10px rgba(232,163,61,.55);pointer-events:none;z-index:1}

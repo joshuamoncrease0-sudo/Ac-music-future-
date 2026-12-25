@@ -66,6 +66,22 @@
    <button id="gModeLead" class="chip"> Lead techniques</button>
   </div>
   <div class="row" id="chordLocks"></div>
+  <div class="row" id="guitarViewToggle">
+   <button id="gViewStrips" class="chip sel">Chord strips · easy</button>
+   <button id="gViewFret" class="chip">Fretboard · real fingers</button>
+  </div>
+  <div id="chordStrips" aria-label="Chord strips — swipe across strings to strum"></div>
+  <div class="row">
+   <label class="pickLabel" for="capoSel">Capo</label>
+   <select id="capoSel" aria-label="Capo fret"><option value="0">No capo</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+   <label class="pickLabel" for="gTuningSel">Tuning</label>
+   <select id="gTuningSel" aria-label="Guitar tuning">
+    <option value="standard">Standard EADGBe</option><option value="dropD">Drop D</option>
+    <option value="half">Half-step down</option><option value="dadgad">DADGAD</option>
+    <option value="openG">Open G</option><option value="yellow">Yellow EABGBE♭</option>
+   </select>
+   <button id="ghostFretToggle" class="chip sel">Ghost notes on fretboard</button>
+  </div>
   <div id="chordName">Open strings</div>
   <div id="fretboard"></div>
   <div id="strumZone">↕ SWIPE TO STRUM ↕</div>
