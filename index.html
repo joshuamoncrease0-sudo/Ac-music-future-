@@ -170,22 +170,27 @@
   <p class="hint">VST-style master effects. Tap to engage, amount sliders under each.</p>
   <div id="fxRack"></div>
  </details>
- <details class="more" id="kbBox"><summary>Knowledge Base · Guitar / Theory / Mixing / DAWs</summary>
+ <details class="more" id="kbBox"><summary>Knowledge Base · App / Music / Anything</summary>
   <div class="row">
-   <input id="kbSearch" type="search" placeholder="Search — e.g. compression, barre chord, swing" aria-label="Search knowledge">
+   <input id="kbSearch" type="search" placeholder="Search anything — tuner, ghost, budget, skate" aria-label="Search knowledge">
    <select id="kbCat" aria-label="Knowledge category">
-    <option value="">All topics</option><option>Guitar</option><option>Theory</option>
+    <option value="">All topics</option>
+    <optgroup label="This app + music"><option>App</option><option>Guitar</option><option>Theory</option>
     <option>Mixing</option><option>Mastering</option><option>Recording</option>
-    <option>DAW</option><option>Genres</option><option>Songwriting</option>
+    <option>DAW</option><option>Genres</option><option>Songwriting</option></optgroup>
+    <optgroup label="Anything else"><option>Science</option><option>Math</option><option>History</option>
+    <option>Geography</option><option>Money</option><option>Jobs</option><option>Health</option>
+    <option>Tech</option><option>Cars</option><option>Cooking</option><option>Relationships</option>
+    <option>Skate</option><option>Art</option><option>Language</option><option>Life</option></optgroup>
    </select></div>
   <div id="kbResults"></div>
  </details>
  <details class="more" id="qaBox"><summary>Ask · Studio Assistant</summary>
-  <p class="hint">Ask anything music — guitar, theory, mixing, your DAW. I answer from the built-in knowledge base on this phone. No internet, so I can't check live prices, news, or your actual mix file — for that, send it in chat.</p>
+  <p class="hint">Ask anything — this app first, music deep, general subjects too. I answer from built-in knowledge on this phone: no internet, no live prices or news, and health/money answers are basics, not personal advice. For live or deeper answers, send it in chat.</p>
   <div class="row">
-   <input id="qaInput" type="text" placeholder="e.g. why does my vocal sound muddy?" aria-label="Ask a music question">
+   <input id="qaInput" type="text" placeholder="e.g. how does the tuner work? / why is sky blue?" aria-label="Ask any question">
    <button id="qaAsk" class="chip sel">Ask</button></div>
-  <div id="qaAnswer" class="qaAnswer">Try: "how do I make drums knock", "what is a ii-V-I", "how loud should my master be".</div>
+  <div id="qaAnswer" class="qaAnswer">Try: "how do ghost notes work", "why does my vocal sound muddy", "how do I budget", "why is the sky blue".</div>
  </details>
  <h3 class="seqTitle">Demo Recorder</h3>
  <p class="hint">Record what you play (any instrument), play it back, save it on this phone.</p>
