@@ -65,6 +65,9 @@
    <option value="grand">Grand Piano · sampled</option>
    <option value="rhodes" selected>Rhodes · soul</option>
    <option value="wurli">Wurlitzer · warm</option>
+   <option value="organ">Drawbar Organ · gospel</option><option value="clav">Clavinet · funk</option>
+   <option value="vibes">Vibraphone · jazz</option><option value="marimba">Marimba · warm wood</option>
+   <option value="harp">Harp · pretty</option>
   </select></div>
  <div class="row" id="pianoChords"></div>
   <div id="piano"></div>
@@ -137,6 +140,7 @@
   <select id="rollInst" aria-label="Piano roll instrument">
    <option value="rhodes">Rhodes</option><option value="grand">Grand</option>
    <option value="guitar">Guitar</option><option value="bass">Bass</option>
+   <option value="organ">Organ</option><option value="vibes">Vibes</option><option value="harp">Harp</option>
   </select>
   <select id="rollOctave" aria-label="Piano roll octave">
    <option value="48">Low · C3</option><option value="60" selected>Mid · C4</option><option value="72">High · C5</option>
@@ -170,6 +174,33 @@
   <p class="hint">VST-style master effects. Tap to engage, amount sliders under each.</p>
   <div id="fxRack"></div>
  </details>
+ <details class="more" id="masterBox"><summary>Mastering · LUFS / Limiter / Reference</summary>
+  <p class="hint">Approximate loudness from the live master bus (not a certified LUFS meter). Streaming usually lands near −14 LUFS integrated; loud rap/pop masters push higher and lose punch.</p>
+  <canvas id="eqCurve" width="640" height="200" aria-label="Channel EQ curve"></canvas>
+  <div id="lufsReadout" class="qaAnswer">Play something — loudness will read here.</div>
+  <label>Master ceiling <input type="range" id="masterCeil" min="50" max="100" value="82"> <span class="atVal" id="masterCeilVal"></span></label>
+  <div class="row"><select id="refSelect" aria-label="Reference match preset">
+    <option value="soul">Reference · Soul / Steve Lacy warmth</option>
+    <option value="rap">Reference · Rap / Trap punch</option>
+    <option value="pop">Reference · Pop gloss</option>
+    <option value="emo">Reference · Midwest emo twinkle</option>
+    <option value="lofi">Reference · Lo-fi dust</option></select>
+   <button id="refApply" class="chip sel">Match reference</button></div>
+  <div id="refInfo" class="hint"></div>
+ </details>
+ <details class="more" id="lessonBox"><summary>Lessons · Learn By Playing</summary>
+  <div class="row"><select id="lessonSelect" aria-label="Lesson">
+   <option value="chordSwitch">1 · Chord switches without stopping</option>
+   <option value="twinkle">2 · Midwest twinkle riff</option>
+   <option value="soulPocket">3 · Soul pocket: laid-back chords</option>
+   <option value="groove">4 · Drum groove + ghost notes</option>
+   <option value="vocal">5 · Sing in key with autotune</option>
+   <option value="mix">6 · Mix a vocal that sits</option>
+   <option value="master">7 · Master loud without crushing</option>
+   <option value="song">8 · Finish a 30-second demo</option></select>
+   <button id="lessonPlay" class="chip sel">Hear example</button></div>
+  <div id="lessonBody" class="qaAnswer"></div>
+ </details>
  <details class="more" id="kbBox"><summary>Knowledge Base · App / Music / Anything</summary>
   <div class="row">
    <input id="kbSearch" type="search" placeholder="Search anything — tuner, ghost, budget, skate" aria-label="Search knowledge">
@@ -199,6 +230,8 @@
   <button id="playBtn" class="big">▶ Play</button>
   <button id="saveBtn" class="big"> Save</button>
  </div>
+ <div class="row"><button id="exportBtn" class="chip">Export audio take</button>
+  <button id="demoDup" class="chip">Duplicate last demo</button></div>
  <div id="demoInfo">No notes yet.</div>
  <ul id="demoList"></ul>
 </section>
@@ -317,6 +350,21 @@
    <label>Wet mix <input type="range" id="atWet" min="0" max="100" value="92"> <span class="atVal" id="atWetVal"></span></label>
    <label>Humanize <input type="range" id="atHuman" min="0" max="100" value="45"> <span class="atVal" id="atHumanVal"></span></label>
    <label>Formant preserve <input type="range" id="atFormant" min="0" max="100" value="65"> <span class="atVal" id="atFormantVal"></span></label>
+   <div class="row"><select id="atChain" aria-label="Vocal chain preset">
+     <option value="soul">Vocal chain · Soul</option><option value="rap">Vocal chain · Rap</option>
+     <option value="pop">Vocal chain · Pop</option><option value="raw">Vocal chain · Raw</option>
+     <option value="phone">Vocal chain · Phone rescue</option></select>
+    <select id="atHarm" aria-label="Harmony mode">
+     <option value="off">Harmony · off</option><option value="third">Harmony · 3rd</option>
+     <option value="fifth">Harmony · 5th</option><option value="thirdFifth">Harmony · 3rd + 5th</option>
+     <option value="octave">Harmony · octave up</option><option value="octaveDown">Harmony · octave down</option>
+     <option value="stack">Harmony · full stack</option></select></div>
+   <label>De-esser <input type="range" id="atDeess" min="0" max="100" value="45"> <span class="atVal" id="atDeessVal"></span></label>
+   <label>Noise gate <input type="range" id="atGate" min="0" max="100" value="30"> <span class="atVal" id="atGateVal"></span></label>
+   <label>Harmony amount <input type="range" id="atHarmAmt" min="0" max="100" value="45"> <span class="atVal" id="atHarmAmtVal"></span></label>
+   <label>Vocal double <input type="range" id="atDouble" min="0" max="100" value="0"> <span class="atVal" id="atDoubleVal"></span></label>
+   <canvas id="atGraph" width="640" height="220" aria-label="Pitch graph editor"></canvas>
+   <div class="row"><button id="atGraphClear" class="chip">Clear graph + manual shift</button></div>
    <p class="hint">Live correction hears one voice at a time. Expect roughly 60–120 ms of monitor delay on a phone (pitch detection + grain shifting) — headphones stop feedback, and hard settings snap fastest. Voice style (Soul/Rap/Rock/Scream/Choir/Pop) colors the corrected voice, and the Demo Recorder saves the corrected notes.</p>
   </details>
  </div>

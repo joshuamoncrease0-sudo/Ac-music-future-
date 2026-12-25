@@ -11,7 +11,17 @@ const GENRES={
  "Rap / Trap":{bpm:72,prog:["Am","Am","F","E"],tone:"dark",bg:"#0e0e11",acc:"#9a8fb0",acc2:"#8fae7e",scale:[69,72,76,77,79]},
  "Pop":{bpm:112,prog:["C","G","Am","F"],tone:"bright",bg:"#0f1013",acc:"#8fa3b0",acc2:"#c8a24a",scale:[60,62,64,67,69,72]},
  "Shoegaze":{bpm:96,prog:["Em","G","D","A"],tone:"wash",bg:"#101012",acc:"#a79db5",acc2:"#b08a94",scale:[64,67,71,74,76]},
- "Skater Pop-Punk":{bpm:168,prog:["G","D","Em","C"],tone:"crunch",bg:"#0f110e",acc:"#9aa86a",acc2:"#bfa05a",scale:[67,69,71,74,76,79]}
+ "Skater Pop-Punk":{bpm:168,prog:["G","D","Em","C"],tone:"crunch",bg:"#0f110e",acc:"#9aa86a",acc2:"#bfa05a",scale:[67,69,71,74,76,79]},
+ "Math Rock":{bpm:142,prog:["Em7","Cmaj7","G","D"],tone:"twinkle",bg:"#0f1110",acc:"#b7a86a",acc2:"#8fae7e",scale:[64,66,67,69,71,72,74]},
+ "Jazz / Neo-Soul":{bpm:76,prog:["Dm7","G7","Cmaj7","Am7"],tone:"warm",bg:"#11100e",acc:"#c8a24a",acc2:"#a8893c",scale:[62,65,67,69,72,74]},
+ "Funk":{bpm:104,prog:["Em7","Em7","A7","B7"],tone:"bright",bg:"#100f0e",acc:"#c08a4a",acc2:"#bfa05a",scale:[64,67,69,70,71,74]},
+ "Blues":{bpm:88,prog:["E7","A7","E7","B7"],tone:"warm",bg:"#0f0f12",acc:"#9a8fb0",acc2:"#c8a24a",scale:[64,67,69,70,71,74]},
+ "Lo-Fi":{bpm:72,prog:["Fmaj7","Em7","Dm7","Cmaj7"],tone:"wash",bg:"#101010",acc:"#b08a94",acc2:"#c8a24a",scale:[65,69,72,74,76]},
+ "Gospel":{bpm:92,prog:["C","F","Am","G"],tone:"warm",bg:"#11100d",acc:"#d8b45e",acc2:"#bfa05a",scale:[60,62,64,67,69,72]},
+ "Country / Americana":{bpm:116,prog:["G","C","D","Em"],tone:"bright",bg:"#100f0d",acc:"#bfa05a",acc2:"#9aa86a",scale:[67,69,71,74,76]},
+ "Metal":{bpm:150,prog:["Em","Em","C","D"],tone:"crunch",bg:"#0d0d0f",acc:"#a8a49c",acc2:"#c0453e",scale:[64,66,67,69,71,72]},
+ "EDM / House":{bpm:124,prog:["Am","F","C","G"],tone:"bright",bg:"#0e0f12",acc:"#8fa3b0",acc2:"#c8a24a",scale:[69,72,74,76,79]},
+ "Reggae / Dub":{bpm:70,prog:["Am","G","F","E"],tone:"wash",bg:"#0f110e",acc:"#8fae7e",acc2:"#c8a24a",scale:[69,72,74,76,79]}
 };
 let genreName="Midwest Emo", G=GENRES[genreName];
 
@@ -294,6 +304,10 @@ const CHORDS={
  "C":{f:[-1,3,2,0,1,0],root:48},"D":{f:[-1,-1,0,2,3,2],root:50},
  "A":{f:[-1,0,2,2,2,0],root:45},"F":{f:[1,3,3,2,1,1],root:41},
  "Am7":{f:[-1,0,2,0,1,0],root:45},"Dm7":{f:[-1,-1,0,2,1,1],root:50},
+ "Em7":{f:[0,2,0,0,0,0],root:40},"Fmaj7":{f:[-1,-1,3,2,1,0],root:41},
+ "E7":{f:[0,2,0,1,0,0],root:40},"A7":{f:[-1,0,2,0,2,0],root:45},
+ "B7":{f:[-1,2,1,2,0,2],root:47},"Bm":{f:[-1,2,4,4,3,2],root:47},
+ "F#m":{f:[2,4,4,2,2,2],root:42},
  "G7":{f:[3,2,0,0,0,1],root:43},"Cmaj7":{f:[-1,3,2,0,0,0],root:48}
 };
 const OPEN=[40,45,50,55,59,64], SNAMES=["E","A","D","G","B","e"];
@@ -806,8 +820,8 @@ function applyGenre(name){
  });
  $("#pianoChords").innerHTML=G.prog.map(c=>`<button class="chip" data-pc="${c}">${c}</button>`).join("");
  $$("#pianoChords button").forEach(b=>b.onclick=()=>pianoChord(b.dataset.pc));
- kitName=name.includes("Rap")?"trap":name.includes("Soul")?"soul":
-   (name.includes("Punk")||name.includes("Pop"))?"rock":"emo";
+ kitName=(name.includes("Rap")||name.includes("EDM"))?"trap":(name.includes("Soul")||name.includes("Jazz")||name.includes("Funk")||name.includes("Lo-Fi")||name.includes("Gospel")||name.includes("Reggae"))?"soul":
+   (name.includes("Punk")||name.includes("Pop")||name.includes("Metal")||name.includes("Country"))?"rock":"emo";
  const ks=$("#kitSelect");if(ks)ks.value=kitName;
  const st=$("#seqTempo");if(st){st.value=G.bpm;$("#seqTempoLabel").textContent=G.bpm+" BPM";}
  if(typeof AT!=="undefined"){AT.target=null;if(typeof atSyncUI==="function")atSyncUI();}
@@ -986,14 +1000,16 @@ const AT_PRESETS={
  hard:{retune:96,amount:100,wet:100,human:6,formant:35,label:"hard T-Pain snap"},
  robot:{retune:100,amount:100,wet:100,human:0,formant:12,label:"full robot snap"}};
 const AT={on:false,preset:"soul",key:"auto",scale:"auto",retune:55,amount:88,
- wet:92,human:45,formant:65,smoothed:0,slow:null,target:null,sung:null,
+ wet:92,human:45,formant:65,deess:45,gate:30,harm:"off",harmAmt:45,double:0,manual:0,chain:"soul",
+ smoothed:0,slow:null,target:null,sung:null,
  lastAt:0,voiced:false,nodes:null,workletReady:false,workletFailed:false};
 try{const saved=JSON.parse(localStorage.getItem("mfv-autotune")||"null");
  if(saved)Object.assign(AT,saved,{on:false,nodes:null,smoothed:0,slow:null,target:null});
 }catch(e){}
 function atSave(){try{localStorage.setItem("mfv-autotune",JSON.stringify(
  {preset:AT.preset,key:AT.key,scale:AT.scale,retune:AT.retune,amount:AT.amount,
-  wet:AT.wet,human:AT.human,formant:AT.formant}));}catch(e){}}
+  wet:AT.wet,human:AT.human,formant:AT.formant,deess:AT.deess,gate:AT.gate,
+  harm:AT.harm,harmAmt:AT.harmAmt,double:AT.double,chain:AT.chain}));}catch(e){}}
 function atKeyLabel(){
  const root=AT.key==="auto"?atGenreRootPc():+AT.key;
  const minor=/m(?!aj)/.test(G.prog[0]);
@@ -1053,6 +1069,24 @@ function atApplyMix(){
  const drive=atStyleDrive();
  n.driveGain.gain.setTargetAtTime(.6+drive*1.5,t,.05);
 }
+const VOCAL_CHAINS={
+ soul:{label:"Soul vocal",hp:65,presence:2.2,deess:45,gate:25,comp:-16,drive:.12,verb:38},
+ rap:{label:"Rap vocal",hp:80,presence:3,deess:55,gate:45,comp:-12,drive:.3,verb:22},
+ pop:{label:"Pop vocal",hp:75,presence:3.6,deess:60,gate:35,comp:-14,drive:.18,verb:32},
+ raw:{label:"Raw / natural",hp:55,presence:.8,deess:25,gate:12,comp:-20,drive:.05,verb:18},
+ phone:{label:"Phone demo rescue",hp:110,presence:2.6,deess:70,gate:55,comp:-10,drive:.22,verb:26}};
+function atApplyChain(){
+ const c=VOCAL_CHAINS[AT.chain]||VOCAL_CHAINS.soul,n=AT.nodes;
+ AT.deess=c.deess;AT.gate=c.gate;
+ if(n&&AC){const t=AC.currentTime;
+  if(n.hp)n.hp.frequency.setTargetAtTime(c.hp,t,.05);
+  if(n.presence)n.presence.gain.setTargetAtTime(c.presence,t,.05);
+  if(n.comp)n.comp.threshold.setTargetAtTime(c.comp,t,.05);
+  if(n.deess)n.deess.gain.setTargetAtTime(-AT.deess/100*7,t,.05);}
+ const d=$("#atDeess"),g=$("#atGate");
+ if(d){d.value=AT.deess;$("#atDeessVal").textContent=AT.deess+"%";}
+ if(g){g.value=AT.gate;$("#atGateVal").textContent=AT.gate+"%";}
+}
 async function atBuildChain(src){
  atTeardownChain();
  const input=AC.createGain();input.gain.value=1;
@@ -1090,21 +1124,44 @@ async function atBuildChain(src){
        write=(write+1)%buf.length;}
    };
  }
+ const gateGain=AC.createGain();gateGain.gain.value=1;
+ const deess=AC.createBiquadFilter();deess.type="peaking";deess.frequency.value=6500;deess.Q.value=1.6;deess.gain.value=-3;
+ /* multiband glue: low / mid / high split, each gently compressed */
+ const mbIn=AC.createGain(),mbOut=AC.createGain();
+ const mbDefs=[["lowpass",220,-18],["bandpass",900,-16],["highpass",3800,-20]];
+ const mbNodes=mbDefs.map(([type,freq,thr])=>{
+  const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;if(type==="bandpass")f.Q.value=.7;
+  const c=AC.createDynamicsCompressor();c.threshold.value=thr;c.ratio.value=2.4;c.attack.value=.006;c.release.value=.16;
+  const g=AC.createGain();g.gain.value=.62;
+  mbIn.connect(f);f.connect(c);c.connect(g);g.connect(mbOut);return{f,c,g};});
  src.connect(input);
- input.connect(hp);hp.connect(shifter);shifter.connect(form1);form1.connect(form2);
- form2.connect(presence);presence.connect(driveGain);driveGain.connect(drive);
- drive.connect(comp);comp.connect(wetGain);
+ input.connect(gateGain);gateGain.connect(hp);hp.connect(shifter);shifter.connect(form1);form1.connect(form2);
+ form2.connect(presence);presence.connect(deess);deess.connect(driveGain);driveGain.connect(drive);
+ drive.connect(comp);comp.connect(mbIn);mbOut.connect(wetGain);
+ /* harmonies + doubling: extra granular shifters fed from the tuned path */
+ const harmNodes=[];
+ for(let i=0;i<3;i++){
+  let hs;
+  if(await atEnsureWorklet())hs=new AudioWorkletNode(AC,"mfv-pitch-shift",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+  else{hs=AC.createGain();hs.port={postMessage:()=>{}};}
+  const hg=AC.createGain();hg.gain.value=0;
+  let pan=null;
+  if(AC.createStereoPanner){pan=AC.createStereoPanner();pan.pan.value=[-.45,.45,0][i];}
+  hp.connect(hs);hs.connect(hg);
+  if(pan){hg.connect(pan);pan.connect(wetGain);}else hg.connect(wetGain);
+  harmNodes.push({shifter:hs,gain:hg,pan});}
  input.connect(dryDelay);dryDelay.connect(dryGain);
  const dest=channelIn("voice");
  wetGain.connect(dest);dryGain.connect(dest);
- AT.nodes={input,shifter,form1,form2,driveGain,wetGain,dryGain,dryDelay,src};
+ AT.nodes={input,shifter,form1,form2,driveGain,wetGain,dryGain,dryDelay,src,hp,presence,comp,deess,gateGain,harmNodes,mbNodes};
+ atApplyChain();atApplyHarm();
  AT.smoothed=0;AT.slow=null;AT.target=null;
  atApplyMix();atUpdateFormant(0);
 }
 function atTeardownChain(){
  const n=AT.nodes;if(!n)return;
  try{n.src.disconnect(n.input);}catch(e){}
- [n.input,n.wetGain,n.dryGain].forEach(x=>{try{x.disconnect();}catch(e){}});
+ [n.input,n.wetGain,n.dryGain,...(n.harmNodes||[]).map(h=>h.gain)].forEach(x=>{try{x.disconnect();}catch(e){}});
  if(n.shifter.onaudioprocess)n.shifter.onaudioprocess=null;
  AT.nodes=null;
 }
@@ -1117,10 +1174,31 @@ function atUpdateFormant(semis){
  n.form1.gain.setTargetAtTime(amt*3.2,t,.06);
  n.form2.gain.setTargetAtTime(amt*2.4,t,.06);
 }
+function atHarmOffsets(){
+ /* semitone offsets from the corrected note; third follows scale flavour approx */
+ const minor=/m(?!aj)/.test(G.prog[0]);
+ return {"off":[],"third":[minor?3:4],"fifth":[7],"thirdFifth":[minor?3:4,7],
+  "octave":[12],"octaveDown":[-12],"stack":[minor?3:4,7,12]}[AT.harm]||[];}
+function atApplyHarm(){
+ const n=AT.nodes;if(!n||!n.harmNodes||!AC)return;const t=AC.currentTime;
+ const offs=atHarmOffsets();
+ n.harmNodes.forEach((h,i)=>{
+  let amt=0;
+  if(i<offs.length)amt=AT.harmAmt/100*.5;
+  if(i===2&&AT.double>0&&offs.length<3)amt=AT.double/100*.55;
+  h.gain.gain.setTargetAtTime(amt,t,.06);});
+ atSetRatio(AT.smoothed||0);
+}
 function atSetRatio(semis){
  const n=AT.nodes;if(!n)return;
  const ratio=Math.pow(2,semis/12);
  if(n.shifter.port)n.shifter.port.postMessage({ratio});
+ if(n.harmNodes){const offs=atHarmOffsets();
+  n.harmNodes.forEach((h,i)=>{
+   let off=offs[i];
+   if(off===undefined&&i===2&&AT.double>0)off=.09; /* detuned double */
+   if(off!==undefined&&h.shifter.port)
+    h.shifter.port.postMessage({ratio:Math.pow(2,(semis+off)/12)});});}
  atUpdateFormant(semis);
 }
 function atDisplay(sungMidiFloat,targetMidi,correctionCents,clarity){
@@ -1142,6 +1220,10 @@ function atProcessPitch(freq,clarity,rms){
  const now=performance.now();
  const dt=Math.min(120,Math.max(4,now-(AT.lastAt||now)));AT.lastAt=now;
  const voiced=AT.on&&freq>55&&freq<1400&&clarity>.8&&rms>.01;
+ if(AT.nodes&&AT.nodes.gateGain&&AC){
+  const thr=.004+AT.gate/100*.05;
+  const open=rms>thr?1:Math.max(.06,rms/thr);
+  AT.nodes.gateGain.gain.setTargetAtTime(open,AC.currentTime,.012);}
  if(!voiced){
    AT.voiced=false;
    /* unvoiced (breath/consonants/silence): glide correction back to zero */
@@ -1159,11 +1241,11 @@ function atProcessPitch(freq,clarity,rms){
  const pcs=atScalePcs(AT.key,AT.scale);
  const target=atNearestScaleMidi(AT.slow,pcs,AT.target);
  AT.target=target;
- const desired=atDesiredSemis(midiFloat,AT.slow,target,AT.amount,AT.human);
+ const desired=atDesiredSemis(midiFloat,AT.slow,target,AT.amount,AT.human)+(AT.manual||0);
  const tau=atRetuneTauMs(AT.retune);
  AT.smoothed+=(desired-AT.smoothed)*(1-Math.exp(-dt/tau));
  atSetRatio(AT.smoothed);
- atDisplay(midiFloat,target,AT.smoothed*100,clarity);
+ atDisplay(midiFloat,target,AT.smoothed*100,clarity);atGraphPush(midiFloat,target);
  return{targetMidi:target,sungMidiFloat:midiFloat,correctionCents:AT.smoothed*100};
 }
 function atSnapMidi(midi){ /* voice pads obey the same key when autotune is on */
@@ -1901,7 +1983,12 @@ const SAMPLE_SETS={
  guitarNylon:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_guitar_nylon-mp3/",notes:[40,45,48,52,55,57,60,64,67,69]},
  rhodes:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_piano_1-mp3/",notes:[48,53,57,60,65,69,72,77,81]},
  wurli:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_piano_2-mp3/",notes:[48,53,57,60,65,69,72,77]},
- oohs:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/voice_oohs-mp3/",notes:[60,65,69,72]}
+ oohs:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/voice_oohs-mp3/",notes:[60,65,69,72]},
+ organ:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/drawbar_organ-mp3/",notes:[48,53,57,60,65,69,72,77]},
+ clav:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/clavinet-mp3/",notes:[48,53,57,60,65,69,72,77]},
+ vibes:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/vibraphone-mp3/",notes:[60,65,69,72,77,81]},
+ marimba:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/marimba-mp3/",notes:[48,53,57,60,65,69,72]},
+ harp:{base:"https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/orchestral_harp-mp3/",notes:[48,53,57,60,65,69,72,77,81]}
 };
 const DRUM_SAMPLES={
  kick:"https://tonejs.github.io/audio/drum-samples/acoustic-kit/kick.mp3",
@@ -2040,7 +2127,7 @@ function rollPlayNote(midi,vel){
  if(inst==="guitar")pluck(midi,v,{noRecord:true,noGhost:true});
  else if(inst==="bass")pluck(midi-12,v,{bass:true,noRecord:true,noGhost:true});
  else if(inst==="grand"){const keep=keysMode;keysMode="grand";pianoNote(midi,v);keysMode=keep;}
- else{const keep=keysMode;keysMode="rhodes";pianoNote(midi,v);keysMode=keep;}
+ else{const keep=keysMode;keysMode=["organ","vibes","harp"].includes(inst)?inst:"rhodes";pianoNote(midi,v);keysMode=keep;}
 }
 function rollTick(){
  const bpm=+$("#rollTempo").value,stepMs=60000/bpm/4;
@@ -2171,7 +2258,8 @@ function drawChanSliders(){
 
 /* ---------- Master effects rack (VST-style inserts) ---------- */
 const FX={chorus:{on:false,amt:35},phaser:{on:false,amt:30},
- tape:{on:false,amt:30},vinyl:{on:false,amt:18}};
+ tape:{on:false,amt:30},vinyl:{on:false,amt:18},tremolo:{on:false,amt:40},
+ autopan:{on:false,amt:40},crush:{on:false,amt:25}};
 let fxNodes=null;
 function buildFx(){
  if(fxNodes||!fxIn)return;
@@ -2203,18 +2291,37 @@ function buildFx(){
  const vnFilt=AC.createBiquadFilter();vnFilt.type="bandpass";vnFilt.frequency.value=4200;vnFilt.Q.value=.6;
  const vnGain=AC.createGain();vnGain.gain.value=0;
  vnSrc.connect(vnFilt);vnFilt.connect(vnGain);vnGain.connect(fxOut);vnSrc.start();
- fxNodes={chorus:chGain,phaser:phGain,tape:tpGain,vinyl:vnGain};
+ /* tremolo: amplitude LFO on a parallel path */
+ const trGain=AC.createGain();trGain.gain.value=0;
+ const trLfo=AC.createOscillator();trLfo.frequency.value=5.2;
+ const trDepth=AC.createGain();trDepth.gain.value=.35;
+ trLfo.connect(trDepth);trDepth.connect(trGain.gain);trLfo.start();
+ fxIn.connect(trGain);trGain.connect(fxOut);
+ /* auto-pan: stereo sweep */
+ let apGain=null;
+ if(AC.createStereoPanner){const ap=AC.createStereoPanner();
+  const apLfo=AC.createOscillator();apLfo.frequency.value=.6;
+  const apDepth=AC.createGain();apDepth.gain.value=.8;
+  apLfo.connect(apDepth);apDepth.connect(ap.pan);apLfo.start();
+  apGain=AC.createGain();apGain.gain.value=0;
+  fxIn.connect(ap);ap.connect(apGain);apGain.connect(fxOut);}
+ /* crush: stepped waveshaper grit */
+ const crShape=AC.createWaveShaper();const cc=new Float32Array(512);
+ for(let i=0;i<512;i++){const x=i/256-1;cc[i]=Math.round(x*14)/14;}
+ crShape.curve=cc;const crGain=AC.createGain();crGain.gain.value=0;
+ fxIn.connect(crShape);crShape.connect(crGain);crGain.connect(fxOut);
+ fxNodes={chorus:chGain,phaser:phGain,tape:tpGain,vinyl:vnGain,tremolo:trGain,autopan:apGain,crush:crGain};
  applyFx();
 }
 function applyFx(){
  if(!fxNodes)return;const t=AC.currentTime;
- const scale={chorus:.5,phaser:.45,tape:.4,vinyl:.05};
- for(const k in FX)fxNodes[k].gain.setTargetAtTime(
+ const scale={chorus:.5,phaser:.45,tape:.4,vinyl:.05,tremolo:.55,autopan:.5,crush:.35};
+ for(const k in FX)if(fxNodes[k])fxNodes[k].gain.setTargetAtTime(
   FX[k].on?FX[k].amt/100*scale[k]:0,t,.05);
 }
 (function initFxRack(){
  const box=$("#fxRack");if(!box)return;
- const labels={chorus:"Chorus",phaser:"Phaser",tape:"Tape Echo",vinyl:"Vinyl Dust"};
+ const labels={chorus:"Chorus",phaser:"Phaser",tape:"Tape Echo",vinyl:"Vinyl Dust",tremolo:"Tremolo",autopan:"Auto-Pan",crush:"Bit Crush"};
  box.innerHTML=Object.keys(FX).map(k=>
   `<div class="fxRow"><button class="chip" data-fx="${k}">${labels[k]}</button>
    <input type="range" data-fxamt="${k}" min="0" max="100" value="${FX[k].amt}" aria-label="${labels[k]} amount"></div>`).join("");
@@ -2223,6 +2330,176 @@ function applyFx(){
   b.classList.toggle("sel",FX[k].on);applyFx();});
  box.querySelectorAll("[data-fxamt]").forEach(inp=>inp.addEventListener("input",()=>{
   audio();FX[inp.dataset.fxamt].amt=+inp.value;applyFx();}));
+})();
+
+/* ---------- Pitch graph editor: sung vs corrected, drag = manual offset ---------- */
+const AT_GRAPH=[];
+function atGraphPush(sung,target){
+ AT_GRAPH.push({sung,target});if(AT_GRAPH.length>160)AT_GRAPH.shift();
+ const cv=$("#atGraph");if(!cv)return;const ctx=cv.getContext("2d");
+ const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+ ctx.fillStyle="#0b0b0d";ctx.fillRect(0,0,W,H);
+ const midis=AT_GRAPH.flatMap(p=>[p.sung,p.target]);
+ let lo=Math.min(...midis)-2,hi=Math.max(...midis)+2;if(hi-lo<8){hi+=4;lo-=4;}
+ ctx.strokeStyle="rgba(200,162,74,.16)";ctx.lineWidth=1;
+ for(let m=Math.ceil(lo);m<=hi;m++){if([0,2,4,5,7,9,11].includes(((m%12)+12)%12)){
+  const y=H-(m-lo)/(hi-lo)*H;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}}
+ const line=(key,color,w)=>{ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();
+  AT_GRAPH.forEach((p,i)=>{const x=i/(159)*W,y=H-(p[key]-lo)/(hi-lo)*H;
+   i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();};
+ line("sung","rgba(232,228,220,.55)",1.4);line("target","#c8a24a",2.4);
+ ctx.fillStyle="#9a968e";ctx.font="20px JetBrains Mono,monospace";
+ ctx.fillText("sung —   corrected —   drag graph = manual shift "+(AT.manual>0?"+":"")+AT.manual.toFixed(1)+" st",14,28);
+}
+(function initVocalChain(){
+ const chain=$("#atChain");if(!chain)return;
+ chain.value=AT.chain||"soul";
+ const harm=$("#atHarm");if(harm)harm.value=AT.harm||"off";
+ const set=(id,val,label)=>{const el=$(id);if(el){el.value=val;const v=$(id+"Val");if(v)v.textContent=label;}};
+ set("#atDeess",AT.deess,AT.deess+"%");set("#atGate",AT.gate,AT.gate+"%");
+ set("#atHarmAmt",AT.harmAmt,AT.harmAmt+"%");set("#atDouble",AT.double,AT.double+"%");
+ chain.onchange=e=>{AT.chain=e.target.value;atApplyChain();atSave();
+  ghostSay(VOCAL_CHAINS[AT.chain].label+" chain loaded.");};
+ if(harm)harm.onchange=e=>{audio();AT.harm=e.target.value;atApplyHarm();atSave();};
+ [["#atDeess","deess"],["#atGate","gate"],["#atHarmAmt","harmAmt"],["#atDouble","double"]]
+ .forEach(([id,prop])=>{const el=$(id);if(el)el.addEventListener("input",e=>{
+   AT[prop]=+e.target.value;$(id+"Val").textContent=AT[prop]+"%";
+   if(prop==="deess"&&AT.nodes&&AT.nodes.deess)
+    AT.nodes.deess.gain.setTargetAtTime(-AT.deess/100*7,AC.currentTime,.05);
+   if(prop==="harmAmt"||prop==="double")atApplyHarm();atSave();});});
+ const cv=$("#atGraph");
+ if(cv){let dragY=null,startManual=0;
+  cv.addEventListener("pointerdown",e=>{dragY=e.clientY;startManual=AT.manual||0;cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener("pointermove",e=>{if(dragY===null)return;
+   AT.manual=Math.max(-2,Math.min(2,startManual+(dragY-e.clientY)/45));
+   if(AT_GRAPH.length)atGraphPush(AT_GRAPH[AT_GRAPH.length-1].sung,AT_GRAPH[AT_GRAPH.length-1].target);});
+  cv.addEventListener("pointerup",()=>{dragY=null;});
+  const clr=$("#atGraphClear");
+  if(clr)clr.onclick=()=>{AT.manual=0;AT_GRAPH.length=0;
+   const c=cv.getContext("2d");c.clearRect(0,0,cv.width,cv.height);atDisplay(null);};}
+})();
+
+/* ---------- Mastering: approx LUFS, EQ curve, reference matching ---------- */
+const REF_PRESETS={
+ soul:{label:"Soul warmth",target:-14,mix:{master:82,verb:42,delay:30,drive:38,width:48},
+  chan:{voice:{low:-2,mid:1,high:2,comp:45,verb:38,delay:16,sat:18},
+        keys:{low:1,mid:0,high:1,comp:25,verb:34,delay:12,sat:12}},fx:{chorus:25,vinyl:12}},
+ rap:{label:"Rap punch",target:-11,mix:{master:88,verb:24,delay:26,drive:52,width:36},
+  chan:{voice:{low:-4,mid:2,high:3,comp:65,verb:20,delay:22,sat:24},
+        drums:{low:3,mid:-1,high:2,comp:55,verb:12,delay:4,sat:20}},fx:{tape:22}},
+ pop:{label:"Pop gloss",target:-12,mix:{master:86,verb:36,delay:34,drive:34,width:56},
+  chan:{voice:{low:-3,mid:1,high:4,comp:58,verb:30,delay:26,sat:14}},fx:{chorus:32,autopan:18}},
+ emo:{label:"Emo twinkle",target:-14,mix:{master:80,verb:46,delay:38,drive:30,width:52},
+  chan:{guitar:{low:-2,mid:1,high:3,comp:30,verb:42,delay:30,sat:10}},fx:{chorus:28,tape:18}},
+ lofi:{label:"Lo-fi dust",target:-15,mix:{master:78,verb:40,delay:28,drive:58,width:30},
+  chan:{keys:{low:2,mid:-1,high:-3,comp:40,verb:36,delay:18,sat:42}},fx:{vinyl:55,tape:35,crush:18}}};
+function drawEqCurve(){
+ const cv=$("#eqCurve");if(!cv)return;const ctx=cv.getContext("2d");
+ const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+ ctx.fillStyle="#0b0b0d";ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle="rgba(232,228,220,.14)";ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();
+ const sel=$("#chanSelect"),st=chanState[sel?sel.value:"voice"]||CHAN_DEFAULT;
+ const pts=[[0,st.low],[.28,st.low*.55+st.mid*.45],[.5,st.mid],[.74,st.mid*.4+st.high*.6],[1,st.high]];
+ ctx.strokeStyle="#c8a24a";ctx.lineWidth=3;ctx.beginPath();
+ pts.forEach(([x,db],i)=>{const px=x*W,py=H/2-db/12*(H/2-14);i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
+ ctx.stroke();
+ ctx.fillStyle="#9a968e";ctx.font="20px JetBrains Mono,monospace";
+ ctx.fillText((sel?sel.value:"voice")+" EQ  low "+st.low+"  mid "+st.mid+"  high "+st.high+" dB",14,28);
+ ctx.fillText("20Hz        200        1k        5k        16k",14,H-12);
+}
+let lufsState={sum:0,n:0,peak:0,last:0};
+function lufsTick(){
+ const el=$("#lufsReadout");
+ if(el&&analyser){
+  const buf=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(buf);
+  let s=0,pk=0;for(const v of buf){s+=v*v;pk=Math.max(pk,Math.abs(v));}
+  const rms=Math.sqrt(s/buf.length);
+  if(rms>.0005){lufsState.sum+=rms*rms;lufsState.n++;}
+  lufsState.peak=Math.max(lufsState.peak*.995,pk);
+  const mom=rms>.00001?20*Math.log10(rms)-3:-70;
+  const integ=lufsState.n?10*Math.log10(lufsState.sum/lufsState.n)-3:-70;
+  const peakDb=lufsState.peak>0?20*Math.log10(lufsState.peak):-70;
+  el.innerHTML="Momentary ≈ <b>"+mom.toFixed(1)+" LUFS</b> · Integrated ≈ <b>"+
+   integ.toFixed(1)+" LUFS</b> · Peak ≈ <b>"+peakDb.toFixed(1)+" dBFS</b>"+
+   (peakDb>-1?" · ceiling close — ease master":" · headroom ok");
+ }
+ drawEqCurve();
+ setTimeout(lufsTick,450);
+}
+(function initMastering(){
+ const ceil=$("#masterCeil");if(!ceil)return;
+ const show=()=>{$("#masterCeilVal").textContent=ceil.value+"%";};
+ ceil.value=Math.round(MIX.master*100);show();
+ ceil.addEventListener("input",()=>{audio();MIX.master=ceil.value/100;
+  if(master)master.gain.setTargetAtTime(MIX.master,AC.currentTime,.04);show();
+  const mm=$("#mixMaster");if(mm)mm.value=ceil.value;});
+ const apply=$("#refApply");
+ if(apply)apply.onclick=()=>{audio();const key=$("#refSelect").value,r=REF_PRESETS[key];
+  Object.assign(MIX,r.mix);
+  if(master)master.gain.setTargetAtTime(MIX.master/100*1.0,AC.currentTime,.05);
+  if(verbGain)verbGain.gain.setTargetAtTime(MIX.verb/100,AC.currentTime,.05);
+  if(delayWet)delayWet.gain.setTargetAtTime(MIX.delay/100*.8,AC.currentTime,.05);
+  if(widthGain)widthGain.gain.setTargetAtTime(MIX.width/100*.5,AC.currentTime,.05);
+  for(const ch in r.chan){Object.assign(chanState[ch],r.chan[ch]);channelIn(ch);applyChannel(ch);}
+  for(const k in FX){FX[k].on=!!r.fx[k];if(r.fx[k])FX[k].amt=r.fx[k];}
+  buildFx();applyFx();
+  const box=$("#fxRack");if(box)box.querySelectorAll("[data-fx]").forEach(b=>
+   b.classList.toggle("sel",FX[b.dataset.fx].on));
+  drawChanSliders();drawEqCurve();
+  $("#refInfo").textContent=r.label+" matched: mixer, channel EQ/comp/sends and FX set. Target ≈ "+
+   r.target+" LUFS integrated. A/B by ear — reference matching is a starting point, not a copy.";
+  ghostSay(r.label+" reference loaded. now make it yours.");};
+ const cs=$("#chanSelect");if(cs)cs.addEventListener("change",drawEqCurve);
+ lufsTick();
+})();
+
+/* ---------- Lessons ---------- */
+const LESSONS={
+ chordSwitch:{title:"Chord switches without stopping",body:"Goal: Em → G → C → D, strum hand never stops. 1) Lock Em, strum 4 slow. 2) Switch on beat 4, even if fingers land late. 3) Two minutes daily beats one long messy session. Boss level: same loop at genre tempo with palm mute on verses.",play:()=>["Em","G","C","D"].forEach((c,i)=>setTimeout(()=>pianoChord(c),i*850))},
+ twinkle:{title:"Midwest twinkle riff",body:"Let open strings ring while one finger moves. FACGCE tuning in the Tuner tab, hammer-on/pull-off in Lead mode, delay + chorus from the FX rack. Pretty comes from ringing, not speed.",play:()=>[64,67,71,74,76,74,71,67].forEach((m,i)=>setTimeout(()=>pluck(m,.7),i*240))},
+ soulPocket:{title:"Soul pocket",body:"Rhodes, swing 18–25%, chords a hair late, bass on 1 and the and-of-3. Am7 → Dm7 → G7 → Cmaj7. If it feels like nodding in a warm room, you are in the pocket.",play:()=>["Am7","Dm7","G7","Cmaj7"].forEach((c,i)=>setTimeout(()=>pianoChord(c),i*1050))},
+ groove:{title:"Groove + ghost notes",body:"Kick on 1, snare on 2 and 4, hats steady, then ghost snares at low velocity between. In the Drum Roll, velocity is the difference between a beat and a groove.",play:()=>{drum("kick",.95);setTimeout(()=>drum("hat",.5),0);setTimeout(()=>drum("snare",.9),420);setTimeout(()=>drum("snare",.28),640);setTimeout(()=>drum("kick",.8),840);setTimeout(()=>drum("snare",.92),1260);}},
+ vocal:{title:"Sing in key",body:"Headphones on, Autotune Soul preset, genre key auto. Sing one note, watch sung → corrected on the pitch graph. Then try Hard and feel the snap. Natural first, effect second.",play:()=>voiceNote(69)},
+ mix:{title:"Vocal that sits",body:"High-pass the mud, de-ess the harsh S, compress steady, reverb behind not on top. Load the Rap or Soul vocal chain, then match a reference in Mastering and A/B.",play:()=>voiceNote(72)},
+ master:{title:"Loud without crushing",body:"Watch integrated LUFS and peak together. Near −14 LUFS with peaks under −1 dBFS streams clean. Louder than that trades punch for volume — choose on purpose.",play:()=>{drum("kick",.95);pianoChord("Cmaj7");}},
+ song:{title:"Finish a 30-second demo",body:"One progression, one groove, one melody, record it, save it, export the take. Finished small beats perfect never. Future you needs demos to steal from.",play:()=>["Am7","Dm7","G7","Cmaj7"].forEach((c,i)=>setTimeout(()=>pianoChord(c),i*700))}};
+(function initLessons(){
+ const sel=$("#lessonSelect");if(!sel)return;
+ const show=()=>{const l=LESSONS[sel.value];
+  $("#lessonBody").innerHTML="<b>"+l.title+"</b><br>"+l.body;};
+ sel.onchange=show;show();
+ $("#lessonPlay").onclick=()=>{audio();LESSONS[sel.value].play();};
+})();
+
+/* ---------- Demo export (master-bus audio take) ---------- */
+(function initExport(){
+ const btn=$("#exportBtn");if(!btn)return;
+ let rec=null,chunks=[];
+ btn.onclick=()=>{
+  audio();
+  if(rec&&rec.state==="recording"){rec.stop();return;}
+  try{
+   const dest=AC.createMediaStreamDestination();analyser.connect(dest);
+   rec=new MediaRecorder(dest.stream);chunks=[];
+   rec.ondataavailable=e=>chunks.push(e.data);
+   rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="music-future-vision-take.webm";a.click();
+    btn.textContent="Export audio take";
+    $("#demoInfo").textContent="Take exported ✓ (webm audio)";};
+   rec.start();btn.textContent="Stop + download take";
+   $("#demoInfo").textContent="Recording master bus — play your demo, then stop.";
+  }catch(e){$("#demoInfo").textContent="Export not supported in this browser.";}
+ };
+ const dup=$("#demoDup");
+ if(dup)dup.onclick=()=>{
+  const list=JSON.parse(localStorage.getItem("mfv-demos")||"[]");
+  if(!list.length){$("#demoInfo").textContent="No saved demo to duplicate yet.";return;}
+  const copy=JSON.parse(JSON.stringify(list[list.length-1]));
+  copy.name=copy.name+" copy";copy.at=Date.now();list.push(copy);
+  localStorage.setItem("mfv-demos",JSON.stringify(list));loadDemos();
+  $("#demoInfo").textContent="Duplicated ✓";};
 })();
 
 /* ---------- Knowledge base + local Q&A (original summaries, no copied text) ---------- */
@@ -2435,7 +2712,43 @@ const KB=[
 ["Relationships", "Listening without fixing", "Sometimes a person wants to be heard, not solved. Ask whether they want comfort, advice or distraction, then honor the answer. Feeling understood lowers defenses faster than being corrected.", "listening relationships comfort advice heard"],
 ["Skate", "Falling safely", "Learn to roll out of falls and keep limbs loose instead of posting stiff arms. Pads and helmets buy you more attempts, and attempts are how tricks happen. Progression is mostly managed falling.", "skate falling safety pads helmet roll"],
 ["Art", "Composition: focal point and space", "Every strong image has a focal point and supporting space around it. Contrast, placement and leading lines guide the eye. If everything shouts, nothing is heard, in pictures and in mixes alike.", "composition focal point space art design"],
-["Life", "Sleep, practice and memory", "Skills consolidate during sleep; practice then rest beats grinding exhausted. Short focused sessions with breaks build faster than marathon frustration. Your brain is an instrument too, tune it with rest.", "sleep practice memory learning rest focus"]
+["Life", "Sleep, practice and memory", "Skills consolidate during sleep; practice then rest beats grinding exhausted. Short focused sessions with breaks build faster than marathon frustration. Your brain is an instrument too, tune it with rest.", "sleep practice memory learning rest focus"],
+["Mixing","Vocal chain order that works","Gate or clean first, then EQ, de-ess, compression, saturation, then time effects on sends. Fix problems before adding flavor: a muddy vocal with reverb is just bigger mud. The Live tab vocal chains follow this order.","vocal chain order gate eq deess compression"],
+["Mixing","De-esser without lisping","A de-esser dips only the harsh S frequencies, around 5 to 8 kHz, only when they spike. Too much turns S into TH. Set it so harshness calms down but words stay clear, then stop.","deesser sibilance harsh s lisp"],
+["Mixing","Noise gate settings","A gate mutes audio below a threshold: room noise, headphone bleed, breaths between lines. Set threshold just above the noise floor. Too high chops word endings; too low does nothing.","noise gate threshold room noise bleed"],
+["Mixing","Multiband compression","Splitting audio into low, mid and high bands and compressing each separately controls boomy lows without dulling highs. Powerful and easy to overdo: gentle ratios, or the mix pumps in pieces.","multiband compression bands low mid high"],
+["Mixing","Stereo width without phase problems","Width from delay or panning tricks can collapse in mono. Check mono: if the vocal or kick disappears, narrow it. Keep bass and lead vocal centered, spread pads and harmonies.","stereo width mono phase compatibility"],
+["Mixing","EQ curves: reading the picture","An EQ curve shows boost and cut by frequency. Low shelf shapes weight, mid bell shapes presence or mud, high shelf shapes air. Small moves, wide curves first; narrow cuts are for fixing problems.","eq curve shelf bell frequency"],
+["Mastering","LUFS in plain words","LUFS measures perceived loudness over time. Integrated is the whole song, momentary is right now. Streaming near minus 14 integrated is a sane target; peak ceiling near minus 1 dBFS avoids distortion after conversion.","lufs loudness integrated momentary streaming"],
+["Mastering","Limiter ceiling","A limiter is a brick wall for peaks. Ceiling sets how close to zero peaks may go. Pushing into it adds loudness and removes punch; if drums stop hitting, you went too far.","limiter ceiling peak loudness punch"],
+["Mastering","Reference matching honestly","A reference track sets targets for loudness, brightness and width. Match the energy, not the exact sound: your song, voice and arrangement differ. A/B at equal volume or louder always wins the comparison unfairly.","reference track matching ab loudness"],
+["App","Vocal chains in the Live tab","Soul, Rap, Pop, Raw and Phone Rescue chains set high-pass, presence, de-esser, gate and compression together. Phone Rescue is for demos recorded on a phone mic: it cuts rumble and tames harshness so ideas survive.","vocal chain preset soul rap pop phone rescue"],
+["App","Harmonies and doubling","Harmony modes add pitch-shifted copies a 3rd, 5th or octave from your corrected note, panned wide. Doubling adds a detuned copy for thickness. Amount sliders blend them under the lead.","harmony third fifth octave doubling autotune"],
+["App","Pitch graph editor","The graph draws sung pitch against corrected pitch over time. Drag it to shift correction manually up to two semitones for slides and intentional bends. Clear resets manual shift.","pitch graph editor manual shift drag"],
+["App","Mastering panel","Studio, Mastering: approximate LUFS and peak from the master bus, ceiling control, channel EQ curve, and reference presets that set mixer, channel and FX together. Approximate meter, real decisions by ear.","mastering lufs limiter reference eq curve"],
+["App","Lessons tab","Studio, Lessons: eight short learn-by-playing lessons from chord switches to finishing a demo, each with a hear-example button. Small finished reps beat long theory.","lessons learn practice example"],
+["App","Export a take","Demo Recorder, Export audio take records the master bus and downloads a webm audio file. Play your loop or demo while it records, then stop to download.","export download take webm demo"],
+["Genres","Math rock","Odd meters, tapping, twinkly open-string riffs and sudden stops. Count the riff in chunks, let notes ring, and keep drums tight against the guitar math.","math rock tapping odd meter twinkle"],
+["Genres","Jazz and neo-soul chords","7ths, 9ths and smooth voice leading: each chord moves one or two notes to the next. Dm7 to G7 to Cmaj7 is the doorway. Rhodes plus swing sells it.","jazz neo soul seventh ninth voice leading"],
+["Genres","Funk pocket","16th-note strumming with muted scratches, clavinet or clean guitar, bass and kick locked. Space is an instrument: play less, mean it more.","funk clavinet muted strum pocket 16th"],
+["Genres","Blues basics","12-bar form, dominant 7th chords, minor pentatonic with the blue note bent into major thirds. Call and response between voice and guitar.","blues 12 bar pentatonic bend"],
+["Genres","Lo-fi texture","Dusty vinyl, tape wobble, soft drums, jazzy chords slightly detuned. Imperfection is the aesthetic, but keep the melody clear through the dust.","lofi vinyl tape dust detune"],
+["Genres","Gospel lift","Organ, big harmonies, chord walks up to the chorus. Dynamics do the preaching: quiet verse, full lift, leave room for the voices.","gospel organ harmony dynamics lift"],
+["Genres","House and EDM build","Four on the floor kick, offbeat hats, bass following the kick gaps, builds by adding layers and opening filters. Drops hit because the build withheld.","house edm four floor build drop"],
+["Genres","Reggae and dub space","Offbeat skank chords, one-drop drums, bass carrying melody, dub echoes throwing single hits into space. Reverb and delay are instruments here.","reggae dub skank echo one drop"],
+["Theory","Voice leading","Move each note of a chord the shortest distance to the next chord. Smooth inner movement is why soul and jazz progressions feel expensive.","voice leading smooth chord movement"],
+["Songwriting","Hook first","Write the part people hum before verses explain it. If the hook works a cappella in a voice note, production only has to not ruin it.","hook chorus melody songwriting"],
+["Recording","Gain staging","Set each stage so signal is strong but never clipping: mic, interface, DAW track, plugins, master. Headroom at every step keeps options open later.","gain staging clipping headroom levels"],
+["DAW","Automation","Automation moves volume, pan or effects over time: vocal up in the chorus, delay throw on one word, filter opening into the drop. Mixes breathe because things move.","automation volume pan effects movement"],
+["Health","Voice care for singers","Hydrate, warm up gently, stop when it hurts. Shouting over loud rooms wrecks the instrument. Rest is training too.","voice care singing warm up hydration"],
+["Money","Emergency fund basics","A small cash buffer turns surprises into errands instead of debt. Start with a tiny target, automate it, then grow it. Basics only, not personal financial advice.","emergency fund savings buffer budget"],
+["Skate","Falling safely","Roll out of falls, pads while learning, progress on flat ground before obstacles. Commitment with a plan beats hesitation at speed.","skate falling pads safety ollie"],
+["Life","Finishing small","A finished 30-second demo teaches more than an unfinished perfect song. Ship small, learn, repeat. Momentum compounds.","finishing demo small ship momentum"],
+["Tech","Latency explained","Latency is delay between playing and hearing. Smaller buffers feel faster but strain the device. Monitoring through hardware or direct paths avoids the wait.","latency buffer delay monitoring"],
+["Science","Harmonics and overtones","Most notes contain quieter higher notes at whole-number multiples of the fundamental. That recipe is timbre: why guitar and piano playing the same pitch sound different.","harmonics overtones timbre fundamental"],
+["Art","Negative space","What you leave out frames what remains. In music and design, silence and empty space make the important parts louder.","negative space silence design composition"],
+["Cooking","Salt acid fat heat","Balance a dish with salt for flavor, acid for brightness, fat for richness, heat for depth. Taste and adjust one at a time.","cooking salt acid fat heat balance"],
+["Relationships","Repair after conflict","Name what happened, own your part, say what you need, agree the next step. Repair speed matters more than never fighting.","relationships conflict repair communication"]
 ];
 const KB_STOP=new Set("the a an and or to of in on for with how what why when where who is are do does can i you my me it this that".split(" "));
 const KB_SYN={song:"music track",tune:"tuner tuning",beat:"drums drum",sing:"voice vocal",loud:"mastering loudness volume",muddy:"mixing vocal eq",money:"budget trading",job:"jobs resume interview",car:"cars vehicle",skateboard:"skate",girlfriend:"relationships",boyfriend:"relationships",phone:"app tech focus"};

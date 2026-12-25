@@ -325,3 +325,58 @@ label{margin:16px 0}
 #atMore label{display:flex;align-items:center;gap:10px;margin:13px 0}
 #atMore label input[type=range]{flex:1;width:auto}
 .atVal{font-family:var(--mono);font-size:11.5px;color:var(--acc);min-width:74px;text-align:right}
+
+/* ---- chef's kiss polish layer ---- */
+:root{--panel:#191a1e;--panel2:#202127;--line:#2e2f36;--line2:#3d3e47;--radius:12px}
+body{background:
+ radial-gradient(900px 420px at 50% -120px,rgba(200,162,74,.10),transparent 62%),
+ radial-gradient(700px 380px at 110% 30%,rgba(200,162,74,.045),transparent 60%),
+ linear-gradient(180deg,#141418,#0d0d0f 360px),var(--bg)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;z-index:0;
+ background-image:radial-gradient(rgba(255,255,255,.7) .5px,transparent .6px);background-size:5px 5px}
+header{backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+ background:linear-gradient(180deg,rgba(22,22,26,.94),rgba(16,16,18,.88));
+ box-shadow:0 10px 34px rgba(0,0,0,.42)}
+.mark{background:linear-gradient(145deg,#ecd08a,#c8a24a 55%,#96762e);border-radius:7px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 14px rgba(200,162,74,.28)}
+.wordmark{font-size:16px;letter-spacing:.015em}
+main,#console{position:relative;z-index:1}
+.consoleTop{border-radius:14px 14px 0 0;padding:13px 14px;
+ background:linear-gradient(180deg,#23242b,#191a1f);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 34px rgba(0,0,0,.38)}
+#waveform{border-radius:8px;box-shadow:inset 0 2px 12px rgba(0,0,0,.72),0 0 0 1px rgba(200,162,74,.08)}
+#meter{border-radius:6px}
+#mixer{border-radius:0 0 14px 14px}
+select,button{border-radius:9px;transition:transform .12s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease}
+button:hover,select:hover{border-color:rgba(200,162,74,.45)}
+button:active{transform:translateY(1px) scale(.995)}
+.big{border-radius:11px;background:linear-gradient(180deg,#26272f,#1b1c21);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 22px rgba(0,0,0,.34)}
+.chip.sel{box-shadow:inset 0 0 0 1px rgba(200,162,74,.35),0 0 18px rgba(200,162,74,.12)}
+h2{font-size:21px;letter-spacing:-.01em}
+h2::after{width:44px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--acc),transparent)}
+details.help,details.more{border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 10px 28px rgba(0,0,0,.26)}
+details[open].help,details[open].more{border-color:rgba(200,162,74,.28)}
+#atPanel{border-radius:16px;background:linear-gradient(180deg,#202127,#16171b);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 16px 38px rgba(0,0,0,.42)}
+#atPanel.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 16px 38px rgba(0,0,0,.42),0 0 0 1px rgba(200,162,74,.22),0 0 34px rgba(200,162,74,.10)}
+#atGraph,#eqCurve{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--inset);
+ box-shadow:inset 0 2px 14px rgba(0,0,0,.65);touch-action:none}
+#fretboard,#bassboard,#piano{border-radius:14px}
+.drumPad,.pad{border-radius:12px;transition:transform .1s ease,box-shadow .16s ease}
+.drumPad:active,.pad:active{transform:scale(.985)}
+.rollCell{border-radius:5px;transition:background .12s ease,transform .08s ease}
+.rollCell.on{box-shadow:0 0 10px rgba(200,162,74,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+#ghost{filter:drop-shadow(0 16px 26px rgba(0,0,0,.55));animation:ghostFloat 4.6s ease-in-out infinite}
+@keyframes ghostFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#ghostBubble{border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.42)}
+nav{backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+ box-shadow:0 -12px 34px rgba(0,0,0,.45)}
+nav button{transition:color .16s ease,transform .12s ease}
+nav button.sel{color:var(--acc);text-shadow:0 0 16px rgba(200,162,74,.45)}
+.qaAnswer{border-radius:12px;line-height:1.6}
+.kbItem summary{padding:2px 0}
+input[type=range]::-webkit-slider-thumb{border-radius:5px;
+ background:linear-gradient(180deg,#5a5b64,#2c2d34)}
+@media (prefers-reduced-motion:reduce){#ghost{animation:none}.tab.active{animation:none}*{transition:none!important}}
