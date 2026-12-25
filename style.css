@@ -442,3 +442,9 @@ input[type=range]::-webkit-slider-thumb{border-radius:5px;
 #ghostSoul label{display:block;margin:8px 0;color:var(--mut);font-size:11px}
 #ghostSoul input,#ghostSoul select{display:block;width:100%;margin-top:3px;box-sizing:border-box}
 #ghostSoul .hint{font-size:11px;line-height:1.45;margin:8px 0}
+
+/* Ghost music soul: explicit toggle, traits, song builder */
+#ghostSoul .soulCheck{display:flex;gap:7px;align-items:flex-start;line-height:1.35}
+#ghostSoul .soulCheck input{width:auto;margin-top:2px;accent-color:var(--acc)}
+#songBuilder .row{flex-wrap:wrap;gap:8px}
+#sbOut{line-height:1.65}

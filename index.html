@@ -250,6 +250,25 @@
    <button id="lessonPlay" class="chip sel">Hear example</button></div>
   <div id="lessonBody" class="qaAnswer"></div>
  </details>
+ <details class="more" id="songBuilder"><summary>Song Builder · Ghost helps you write</summary>
+  <p class="hint">Pick a feeling and a style world. Ghost builds a song plan — structure, chords, hook formula, verse prompts, emotional arc — from music history. Your words, your song; she just holds the map.</p>
+  <div class="row">
+   <select id="sbFeeling" aria-label="Song feeling">
+    <option value="heartbreak">Heartbreak</option><option value="love">In love</option>
+    <option value="flex">Flex / confidence</option><option value="lonely">Lonely 2am</option>
+    <option value="healing">Healing</option><option value="hype">Hype / turn up</option>
+    <option value="nostalgia">Nostalgia</option>
+   </select>
+   <select id="sbStyle" aria-label="Song style">
+    <option value="doja">Doja Cat pop-rap play</option><option value="drake">Drake confessional</option>
+    <option value="keyshia">Keyshia Cole soul ballad</option><option value="lacy">Steve Lacy warm soul</option>
+    <option value="emo">Midwest emo twinkle</option><option value="funk">Funk groove</option>
+    <option value="trap">Trap bounce</option><option value="pop">Big pop hook</option>
+   </select>
+   <button id="sbBuild" class="chip sel">Build my song plan</button>
+  </div>
+  <div id="sbOut" class="qaAnswer">Tell Ghost the feeling. She has 200 years of music in her and opinions about all of it.</div>
+ </details>
  <details class="more" id="kbBox"><summary>Knowledge Base · App / Music / Anything</summary>
   <div class="row">
    <input id="kbSearch" type="search" placeholder="Search anything — tuner, ghost, budget, skate" aria-label="Search knowledge">
@@ -257,7 +276,8 @@
     <option value="">All topics</option>
     <optgroup label="This app + music"><option>App</option><option>Guitar</option><option>Theory</option>
     <option>Mixing</option><option>Mastering</option><option>Recording</option>
-    <option>DAW</option><option>Genres</option><option>Songwriting</option></optgroup>
+    <option>DAW</option><option>Genres</option><option>Songwriting</option>
+    <option>Music History</option><option>Artists</option></optgroup>
     <optgroup label="Anything else"><option>Science</option><option>Math</option><option>History</option>
     <option>Geography</option><option>Money</option><option>Jobs</option><option>Health</option>
     <option>Tech</option><option>Cars</option><option>Cooking</option><option>Relationships</option>
@@ -443,6 +463,7 @@
   <label>Harmony <select id="soulHarmony" aria-label="Harmony personality">
    <option value="sweet" selected>Sweet thirds</option><option value="bold">Bold fifths</option><option value="dreamy">Dreamy ninths</option>
   </select></label>
+  <div id="soulTraits" class="hint"></div>
   <div id="soulMemory" class="hint"></div>
   <button id="soulForget" class="chip small">Forget me</button>
  </details>

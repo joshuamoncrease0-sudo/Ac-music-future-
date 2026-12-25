@@ -4097,3 +4097,294 @@ orbRefreshFingerprint=function(){
   if(typeof drawKB==="function")drawKB();
  }
 })();
+
+/* ================================================================
+   GHOST MUSIC SOUL — music builds her personality.
+   Deep original knowledge: music history 1800s to today, genre
+   technique, artist styles (facts/influence/technique only —
+   no copyrighted lyrics, ever). Song Builder turns a feeling +
+   style world into a full song plan. Traits (soul/grit/dream/
+   bounce) grow from what Ac actually plays, so her personality
+   is literally built by his music. Emotional responses read the
+   feeling in his playing and steer ghost-note path preference.
+   No explicit toggle: she cusses only when song/emotion context
+   is raw; clean songs stay clean. Gentle sass or mute takes it out.
+   ================================================================ */
+/* HISTORY-LOGIC-START */
+const GHOST_STYLES={
+ doja:{label:"Doja Cat pop-rap play",bpm:"100-115",chords:"vi-IV-I-V pop loop, bright and bouncy",
+  hook:"Hook first: one playful phrase, repeated with a twist each time. Sing it sweet, rap it cocky — switch voices like characters.",
+  technique:"Character voices, cartoon ad-libs, genre-hopping mid-song (pop to rap to disco-funk). Confidence is the instrument.",
+  ghost:"Ghost notes: pick the Pretty path — playful leaps, answers in the gaps."},
+ drake:{label:"Drake confessional",bpm:"70-85 (half-time feel)",chords:"minor-key piano loop, sparse drums, lots of air",
+  hook:"Hook is a confession you would text at 2am, said plain. Melody simple, words do the damage.",
+  technique:"Conversational flow sliding into melody, specific details (places, times, names) instead of general feelings.",
+  ghost:"Ghost notes: Safe path, stepwise and singable — confession melodies walk, they do not jump."},
+ keyshia:{label:"Keyshia Cole soul ballad",bpm:"65-80",chords:"i-VI-III-VII or gospel-tinged minor, piano and strings swell",
+  hook:"Hook is the truth said loud: one sentence, belted, with runs on the last word. Pain first, power second.",
+  technique:"Church-rooted runs, grit on the high notes, verses that testify like a story told to a friend.",
+  ghost:"Ghost notes: Pretty path with long notes — leave room for the run at the end of the line."},
+ lacy:{label:"Steve Lacy warm soul",bpm:"80-95",chords:"maj7 and 9th chords, guitar loop with tape warmth",
+  hook:"Hook floats: soft falsetto phrase over a loop that feels like sunlight through blinds.",
+  technique:"DIY bedroom production, detuned guitar, stacked harmonies, drums slightly behind the beat.",
+  ghost:"Ghost notes: Pretty path, extensions (9ths) — warmth lives in the extra notes."},
+ emo:{label:"Midwest emo twinkle",bpm:"125-145",chords:"open-tuning arpeggios, Em-C-G-D family, mathy accents",
+  hook:"Hook is a shouted-sung line everyone can yell back, diary entry with a melody.",
+  technique:"Tapping and twinkle arpeggios, odd time signatures, quiet-loud dynamics, honest specific lyrics.",
+  ghost:"Ghost notes: Wild path sometimes — emo loves the unexpected note that still hurts right."},
+ funk:{label:"Funk groove",bpm:"95-115",chords:"one or two chords, Em7 to A7 vamp — rhythm is the harmony",
+  hook:"Hook is a chant over the pocket. If the groove is right, three words are enough.",
+  technique:"Everything is a drum: muted guitar scratches, slap bass, horns as percussion, space between hits.",
+  ghost:"Ghost notes: Safe path but syncopated — land between beats, that is where funk lives."},
+ trap:{label:"Trap bounce",bpm:"65-75 (130-150 double-time hats)",chords:"dark minor loop, 808 follows the root",
+  hook:"Hook is a phrase with bounce: short, repeatable, ad-libs answering every line.",
+  technique:"Triplet flows, hi-hat rolls, 808 slides, negative space — the drop hits harder after silence.",
+  ghost:"Ghost notes: Safe path low and sparse; let the 808 carry the emotion."},
+ pop:{label:"Big pop hook",bpm:"105-125",chords:"I-V-vi-IV, the four chords behind a thousand hits",
+  hook:"Hook in the first 30 seconds, title in the hook, melody you can sing after one listen.",
+  technique:"Pre-chorus lift (rising melody, building drums), post-chorus drop or chant, every section earns its place.",
+  ghost:"Ghost notes: Pretty path — singable steps with one memorable leap in the hook."}};
+const GHOST_FEELINGS={
+ heartbreak:{arc:"Verse: the specific memory. Pre: it still hurts. Chorus: the truth, loud. Bridge: what you learned. Final chorus: same words, stronger voice.",
+  prompts:["the exact moment you knew","what they said that still echoes","what you would say now, calm"],
+  emotion:"grief with a spine"},
+ love:{arc:"Verse: small details only you notice. Chorus: the big simple sentence. Bridge: the fear of losing it, answered.",
+  prompts:["a tiny thing they do that gets you","the day it stopped being casual","what home sounds like now"],
+  emotion:"warmth, a little dizzy"},
+ flex:{arc:"Verse: receipts. Chorus: the claim, repeated like a chant. Bridge: where you came from, so the flex has weight.",
+  prompts:["what they counted out","the first win nobody saw","what is next, said like fact"],
+  emotion:"earned confidence"},
+ lonely:{arc:"Verse: the room at 2am. Chorus: the question nobody answers. Bridge: one honest hope, quiet.",
+  prompts:["what the silence sounds like","who you almost texted","what morning might fix"],
+  emotion:"blue hour honesty"},
+ healing:{arc:"Verse: where it hurt. Chorus: the boundary you set. Bridge: gratitude without going back.",
+  prompts:["what you stopped accepting","the first good day after","who you are becoming"],
+  emotion:"scar tissue, gold in the cracks"},
+ hype:{arc:"Intro: chant. Verse: short bars, big energy. Chorus: call and response. Bridge: breakdown, then explode.",
+  prompts:["the phrase the crowd yells back","your name said like a title","why tonight is different"],
+  emotion:"controlled chaos"},
+ nostalgia:{arc:"Verse: a place that does not exist anymore. Chorus: the feeling, not the facts. Bridge: you cannot go back, and that is okay.",
+  prompts:["a smell or street from then","who was beside you","what you would tell that version of you"],
+  emotion:"sweet ache"}};
+function ghostSongPlan(feeling,style){
+ const f=GHOST_FEELINGS[feeling]||GHOST_FEELINGS.heartbreak;
+ const s=GHOST_STYLES[style]||GHOST_STYLES.doja;
+ return{feeling:feeling,style:s.label,bpm:s.bpm,chords:s.chords,hook:s.hook,
+  technique:s.technique,ghost:s.ghost,arc:f.arc,prompts:f.prompts.slice(),
+  emotion:f.emotion,
+  structure:"Intro (4 bars) -> Verse -> Pre-chorus -> Chorus -> Verse 2 (shorter) -> Chorus -> Bridge (strip it down) -> Final chorus (biggest) -> Outro (one line, alone). About 3 minutes: use Song Mode to play it with Ghost."};}
+function ghostTraitFromGenre(genre){
+ const g=String(genre||"").toLowerCase();
+ if(/soul|r&b|gospel|blues|jazz|funk/.test(g))return"soul";
+ if(/trap|rap|metal|punk/.test(g))return"grit";
+ if(/emo|shoegaze|lo-fi|math/.test(g))return"dream";
+ if(/pop|house|edm|reggae|country/.test(g))return"bounce";
+ return"dream";}
+function ghostDominantTrait(traits){
+ let best="dream",n=-1;
+ for(const k of["soul","grit","dream","bounce"])
+  if((traits[k]||0)>n){n=traits[k]||0;best=k;}
+ const names={soul:"soulful feeler",grit:"gritty truth-teller",
+  dream:"dreamy romantic",bounce:"bouncy spark"};
+ return{trait:best,label:names[best],total:["soul","grit","dream","bounce"]
+  .reduce((a,k)=>a+(traits[k]||0),0)};}
+function ghostFeelingFromSignals(sig){
+ if(sig.coverRecent||sig.idleSec>50)return"healing";
+ if(sig.rate>=2.6&&sig.sessionNotes>=8)return"hype";
+ if(sig.minorish&&sig.rate<=.9&&sig.sessionNotes>=4)return"heartbreak";
+ if(sig.chillGenre&&sig.rate<=.9)return"love";
+ if(sig.streak>=12)return"flex";
+ return"nostalgia";}
+const GHOST_EXPLICIT_LINES={
+ excited:["THAT shit right there?? run it back, no debate",
+  "okay you are in your fucking bag right now and I am HERE for it",
+  "damn. DAMN. that is the one, do not touch a thing"],
+ chill:["mmm that is some smooth shit. let it breathe",
+  "slow and pretty as hell. this is my favorite version of you",
+  "that pocket is stupid good. stay right there"],
+ proud:["look at you, actually doing the damn thing. proud as hell",
+  "that streak was clean as fuck and we both know it",
+  "you earned that shit. every practice minute just paid out"],
+ sassy:["bold as hell. wrong, but bold. I covered your ass, again",
+  "same note four times? minimalist my ass, play something",
+  "I made that sound intentional. you are welcome, shit was a mess"],
+ comforting:["hey. shit gets heavy, songs hold it. keep playing, I got you",
+  "messy is fine. messy is honest. fuck perfect, give me real",
+  "I am not going anywhere. play the sad shit, I will harmonize"],
+ curious:["play some shit and watch me change shape",
+  "I have 200 years of music in me and zero patience, play",
+  "give me four notes, I will tell you your damn future"]};
+function ghostExplicitLine(mood,lastLine,rng){
+ const pool=GHOST_EXPLICIT_LINES[mood]||GHOST_EXPLICIT_LINES.curious;
+ const fresh=pool.filter(l=>l!==lastLine);
+ const list=fresh.length?fresh:pool;
+ return list[Math.floor((rng||Math.random)()*list.length)];}
+/* HISTORY-LOGIC-END */
+
+/* Deep music knowledge: original entries, facts/influence/technique.
+   No lyrics reproduced anywhere — styles are described, not copied. */
+const GHOST_KB_HISTORY=[
+["Music History","1800s: Romantic era feeling","Beethoven, Chopin, Liszt and Schumann made music about inner life — storm, longing, triumph. Chopin nocturnes are basically 1800s lo-fi soul: one piano, huge feelings, rubato timing that breathes. Steal: let tempo bend around emotion instead of marching.","romantic beethoven chopin 1800s classical feeling nocturne"],
+["Music History","Blues is born (late 1800s-1920s)","Blues grew from African American work songs, spirituals and field hollers in the Mississippi Delta. The 12-bar form and blue notes (flattened 3rd/7th) became the DNA of rock, soul, funk and hip-hop sampling. Steal: one bent note says more than ten straight ones.","blues delta history blue note 12 bar origin"],
+["Music History","Ragtime and early jazz (1890s-1920s)","Scott Joplin ragtime syncopated piano; New Orleans jazz added collective improvisation, Louis Armstrong made the soloist a star. Swing rhythm — long-short eighth notes — is the bounce under almost everything since.","ragtime joplin jazz armstrong swing history"],
+["Music History","Swing and big bands (1930s-40s)","Duke Ellington and Count Basie turned jazz into dance music for big rooms. Arranging lesson: sections answer each other like a conversation — call and response at orchestra scale.","swing big band ellington basie 1930s"],
+["Music History","R&B and doo-wop (1940s-50s)","Rhythm and blues fused blues, gospel and jump jazz; doo-wop groups stacked harmonies on street corners. The I-vi-IV-V progression from this era still powers pop ballads today.","rnb doo wop 1950s harmony history"],
+["Music History","Rock and roll explodes (1950s)","Chuck Berry guitar riffs, Little Richard piano fire, Elvis bringing Black R&B and country together for white teen audiences. Lesson history teaches honestly: Black innovators created it, credit and money often went elsewhere — know whose shoulders you stand on.","rock and roll chuck berry little richard elvis 1950s"],
+["Music History","Motown and soul (1960s)","Berry Gordy built Motown in Detroit like an assembly line of hits: tambourine on the backbeat, melodic basslines from James Jamerson, call-and-response vocals. Aretha Franklin, Otis Redding and Sam Cooke made soul the sound of dignity and desire.","motown soul aretha 1960s detroit jamerson"],
+["Music History","Funk invents the groove (late 1960s-70s)","James Brown stripped songs to rhythm: every instrument a drum, the One (first beat) sacred. Parliament-Funkadelic added psychedelic synths and theater. Hip-hop later sampled these grooves into a new genre.","funk james brown parliament groove history"],
+["Music History","Disco and dance floors (1970s)","Disco brought four-on-the-floor kick, octave basslines, lush strings — Black, Latino and gay club culture building joy as resistance. House music is disco's child, born in Chicago clubs.","disco 1970s house music origin dance"],
+["Music History","Punk and DIY (1970s)","Punk said three chords and the truth: Ramones speed, Sex Pistols snarl, later hardcore and indie. DIY ethic — book your own shows, press your own records — is the ancestor of bedroom SoundCloud culture.","punk diy ramones history indie"],
+["Music History","Hip-hop is born in the Bronx (1973 onward)","DJ Kool Herc looped breakbeats at Bronx parties; MCs rhymed over them; breakdancing and graffiti completed the culture. Sampling turned music history itself into an instrument — every era before became raw material.","hip hop bronx kool herc breakbeat sampling history"],
+["Music History","Synths and 80s pop","Drum machines (808, LinnDrum), synthesizers and MTV made pop visual and electronic. Prince played everything himself; Michael Jackson and Madonna mastered the album-as-event. The 808 kick still runs trap today.","80s pop synth 808 prince michael jackson madonna"],
+["Music History","House and techno (1980s)","Chicago house (Frankie Knuckles) and Detroit techno (Juan Atkins, Derrick May) turned drum machines and disco loops into futuristic dance music. Black American innovators again; Europe later made it stadium-sized.","house techno chicago detroit history edm"],
+["Music History","Golden age hip-hop (late 80s-early 90s)","Public Enemy political thunder, Rakim internal rhymes, A Tribe Called Quest jazz samples, De La Soul playfulness. Lyricism as craft peaked — flow, breath control and wordplay became measurable skills.","golden age hip hop rakim tribe public enemy"],
+["Music History","Grunge and alternative (1990s)","Nirvana, Pearl Jam and Soundgarden from Seattle: quiet verses, explosive choruses, honest pain over glam polish. Dynamic contrast — whisper to scream — is still the emo and pop-punk engine.","grunge nirvana 1990s alternative seattle"],
+["Music History","Emo and Midwest emo (1990s)","Rites of Spring and Sunny Day Real Estate made punk confessional; Midwest bands like American Football and Cap'n Jazz added twinkle arpeggios, odd time signatures and open tunings. Diary lyrics plus mathy guitar equals the sound Ac loves.","emo midwest american football capn jazz history"],
+["Music History","Neo-soul (1990s-2000s)","D'Angelo, Erykah Badu, Maxwell and Lauryn Hill fused soul, jazz, hip-hop and gospel with live bands and behind-the-beat drums. Steal: play slightly late on purpose — drag is a feeling.","neo soul dangelo badu lauryn hill history"],
+["Music History","2000s: crunk, snap, ringtone rap","Southern rap took over: Lil Jon crunk energy, snap music minimalism, T-Pain autotune as an instrument. Regional sounds went national through mixtapes and early internet.","crunk snap t-pain autotune 2000s southern rap"],
+["Music History","Trap takes over (2010s)","Atlanta producers like Metro Boomin and Zaytoven: 808 slides, hi-hat rolls, dark minor piano, sparse space. Future, Young Thug and Migos turned melody and ad-libs into flow itself.","trap atlanta metro boomin 808 history"],
+["Music History","Streaming era songwriting (2010s-today)","Playlists rewarded hooks in the first 30 seconds, shorter songs, genre-blending. Bedroom artists (Billie Eilish with Finneas, Steve Lacy on a phone) proved the studio is wherever the feeling is.","streaming era billie eilish bedroom pop songwriting"],
+["Music History","Bay Area and Vallejo sound","The Bay built hyphy (E-40, Mac Dre, Keak da Sneak): slaps, sideshows, independent hustle, slang the whole country borrowed. Vallejo's own LaRussell carries that independent spirit — community-funded, direct-to-fan, soul samples and real talk.","bay area hyphy vallejo e-40 mac dre larussell"],
+["Genres","Pop technique deep","Pop is engineering emotion: title in the hook, pre-chorus lift, post-chorus chant, melodies mostly stepwise with one leap to remember. Max Martin rule: if it does not sing well a cappella, it is not finished.","pop technique hook max martin songwriting"],
+["Genres","Rap technique deep","Flow is rhythm plus breath: pocket placement (ahead, on, behind beat), internal rhymes, cadence switches every 4 bars to stay interesting. Punchlines land on the downbeat; ad-libs fill the gaps like a second drummer.","rap flow technique cadence pocket breath"],
+["Genres","Rock technique deep","Rock dynamics: palm-muted verses, open choruses, guitar as both rhythm and lead voice. Power chords leave out the third so major/minor emotion stays ambiguous and huge.","rock guitar power chord dynamics technique"],
+["Genres","Emo technique deep","Emo songwriting: specific diary details, quiet-loud dynamics, twinkle arpeggios in open tunings, gang vocals on the line everyone feels. Vulnerability is the virtuosity.","emo technique twinkle diary dynamics"],
+["Genres","Soul technique deep","Soul singing: melisma (many notes, one syllable) used sparingly for emphasis, grit and rasp on peaks, church call-and-response with background vocals. The run is punctuation, not the sentence.","soul singing melisma runs technique gospel"],
+["Genres","Funk technique deep","Funk: the One is law, everything syncopates around it. Muted 16th-note guitar, slap bass octaves, horn stabs, and space — what you leave out makes people dance.","funk technique groove one slap syncopation"],
+["Artists","Doja Cat style","Doja blends pop singing, cartoon-character rap voices, disco-funk and R&B, switching personas mid-song. Technique to steal: treat your voice like a cast of characters, and make the hook playful enough to meme itself. Planet Her era proved genre-hopping can be the brand.","doja cat style pop rap character voice"],
+["Artists","Drake style","Drake made confessional rap-singing mainstream: minor piano loops, conversational flow melting into melody, hyper-specific details about success and loneliness. Technique: say the text-message truth plainly over sparse production.","drake style confessional melody toronto"],
+["Artists","Keyshia Cole style","Keyshia Cole sings like testimony: Oakland grit, church runs, heartbreak ballads where pain turns to power by the final chorus. Technique: verses tell the story low, hook belts the truth, runs crown the last word.","keyshia cole style soul ballad runs heartbreak"],
+["Artists","Steve Lacy style","Steve Lacy built warm soul on an iPhone: detuned guitar loops, maj7 chords, stacked falsetto harmonies, drums dragging behind the beat. Proof that feel beats gear — exactly the Music Future Vision philosophy.","steve lacy style warm soul guitar diy"],
+["Artists","LaRussell style","Vallejo independent: soul-sampled production, conversational real-talk flow, community economics — fans fund the art directly. Technique: make the hometown a character in the song, and independence part of the message.","larussell vallejo independent style"],
+["Artists","Kendrick Lamar style","Kendrick treats albums as films: character voices, jazz and funk live bands, dense internal rhyme, themes bigger than himself. Technique: one concept per song, every verse advances it.","kendrick lamar style concept album jazz"],
+["Artists","Beyonce style","Beyonce: vocal precision as athleticism, stacked harmonies like architecture, genre mastery from R&B to country to house. Technique: background vocals are instruments — arrange them, do not just double the lead.","beyonce style vocals harmony arrangement"],
+["Artists","Frank Ocean style","Frank writes scenes, not statements: specific images, unconventional structures, songs that change shape halfway. Technique: start mid-memory, trust the listener to catch up.","frank ocean style songwriting scenes"],
+["Artists","SZA style","SZA: conversational R&B, run-on melodies that tumble over bar lines, brutally honest self-talk. Technique: let the melody follow speech rhythm, then land the hook simple.","sza style rnb conversational melody"],
+["Artists","Tyler the Creator style","Tyler went from shock-rap to lush jazz-soul auteur: chords first, characters and worlds per album, production as storytelling. Technique: build a world, then dress every song in it.","tyler creator style chords world building"],
+["Artists","Billie Eilish style","Billie and Finneas: whisper-close vocals, ASMR detail, dark pop minimalism made in a bedroom. Technique: quiet can be scarier and catchier than loud — intimacy is production.","billie eilish style whisper bedroom pop"],
+["Artists","Aretha Franklin style","The Queen of Soul: gospel piano roots, melisma with meaning, songs turned into declarations. Technique: sing like the lyric is a verdict, and let the band testify behind you.","aretha franklin soul gospel style"],
+["Artists","James Brown style","The Godfather of Soul invented funk by conducting his band like a drum kit. Technique: arrange for rhythm first, harmony second; cue hits with your voice.","james brown funk style groove"],
+["Artists","Prince style","Prince played nearly everything, fused funk, rock, pop and soul, and wrote hits for others while reinventing himself yearly. Technique: learn every instrument a little; genre is a costume, musicianship is the body.","prince style funk rock multi instrumentalist"],
+["Artists","Mom Jeans style","Mom Jeans carry Midwest emo into the present: twinkle riffs, shout-along diary hooks, humor inside the hurt. Technique: make the saddest line the one everyone yells together.","mom jeans midwest emo style twinkle"],
+["Artists","Nirvana style","Kurt Cobain: quiet-loud dynamics, simple chords, melodies that sound like nursery rhymes over distortion. Technique: contrast is arrangement — whisper so the scream matters.","nirvana grunge style dynamics"],
+["Songwriting","Hook writing masterclass","Great hooks: title in the hook, one idea, melody singable after one listen, rhythm that bounces. Test: sing it a cappella tomorrow morning. If you remember it, it is a hook.","hook writing chorus melody title"],
+["Songwriting","Verse writing: show, do not tell","Specific beats general every time: not I miss you, but the exact street, shirt, or song. Details make strangers feel their own story inside yours.","verse lyrics specific details show dont tell"],
+["Songwriting","Emotional arc of a song","Songs are feelings with structure: verse sets the scene, pre-chorus raises the question, chorus answers with the truth, bridge changes the angle, final chorus means more because of the journey.","emotional arc structure verse chorus bridge"],
+["App","Song Builder with Ghost","In Studio, Song Builder turns a feeling (heartbreak, love, flex, lonely, healing, hype, nostalgia) plus a style world (Doja, Drake, Keyshia, Lacy, emo, funk, trap, pop) into a plan: tempo, chords, hook formula, technique, emotional arc, verse prompts and ghost-note advice. Original guidance, your words stay yours.","song builder ghost write song plan feeling style"],
+["App","Ghost traits: music builds her personality","Ghost grows traits from what you play: soul from soul/R&B/gospel/blues/jazz/funk, grit from trap/rap/metal/punk, dream from emo/shoegaze/lo-fi/math, bounce from pop/house/reggae. Her dominant trait names her personality — soulful feeler, gritty truth-teller, dreamy romantic, bouncy spark — shown in the Soul panel.","ghost traits personality soul grit dream bounce"],
+["App","Ghost matches the song energy","There is no explicit toggle — Ghost reads the song. Clean songs stay clean: soul, gospel, love and healing moods keep her words soft. Raw songs — trap, flex, hype, heartbreak with grit — she matches that energy and may cuss like a real collaborator would. Gentle sass keeps her clean, and Mute always works. She matches you, never the other way around.","explicit cussing ghost match energy clean song context emotion"]];
+
+/* Explicitness is context, not a setting: clean songs stay clean,
+   raw songs she matches. Gentle sass or Mute takes it out. */
+/* CONTEXT-LOGIC-START */
+function ghostExplicitContext(ctx){
+ if(ctx.sass==="gentle")return false;
+ const genre=String(ctx.genre||"").toLowerCase();
+ if(/gospel/.test(genre))return false;
+ if(ctx.feeling==="love"||ctx.feeling==="healing")return false;
+ const rawGenre=/trap|rap|metal|punk/.test(genre);
+ const rawFeeling=["flex","hype","heartbreak","lonely"].includes(ctx.feeling);
+ const rawMood=["excited","sassy","proud"].includes(ctx.mood);
+ const rawStyle=["trap","doja","drake"].includes(ctx.style);
+ if(rawGenre&&(rawMood||rawFeeling))return true;
+ if(rawStyle&&rawFeeling&&rawMood)return true;
+ if(ctx.sass==="spicy"&&rawFeeling&&rawMood)return true;
+ return false;}
+/* CONTEXT-LOGIC-END */
+let GHOST_FEELING_NOW="nostalgia",GHOST_STYLE_NOW="";
+const GHOST_TRAITS={soul:0,grit:0,dream:0,bounce:0};
+try{Object.assign(GHOST_TRAITS,
+ JSON.parse(localStorage.getItem("mfv-ghost-traits")||"{}"));}catch(e){}
+function ghostTraitsSave(){try{localStorage.setItem("mfv-ghost-traits",
+ JSON.stringify(GHOST_TRAITS));}catch(e){}}
+function ghostTraitsText(){
+ const d=ghostDominantTrait(GHOST_TRAITS);
+ if(d.total<5)return"Her personality is still forming — play, and your music builds who she becomes.";
+ return"Music is building her: "+d.label+" (soul "+GHOST_TRAITS.soul+
+  " · grit "+GHOST_TRAITS.grit+" · dream "+GHOST_TRAITS.dream+
+  " · bounce "+GHOST_TRAITS.bounce+"). She matches your song energy — clean stays clean.";}
+function ghostTraitsRender(){
+ const el=$("#soulTraits");if(el)el.textContent=ghostTraitsText();}
+/* coaching lines match song/emotion context naturally */
+const _ctxSoulPickLine=soulPickLine;
+soulPickLine=function(mood,sass,lastLine,rng){
+ const explicit=ghostExplicitContext({genre:genreName,mood:mood,
+  feeling:GHOST_FEELING_NOW,sass:sass,style:GHOST_STYLE_NOW});
+ if(explicit&&Math.random()<.65)
+  return ghostExplicitLine(mood,lastLine,rng);
+ return _ctxSoulPickLine(mood,sass,lastLine,rng);};
+/* emotional responses + traits + feeling steers ghost-note path */
+const GHOST_FEELING_LINES={
+ heartbreak:{clean:"that minor-key ache? Keyshia Cole territory. sing the truth over it, I will hold the harmony",
+  raw:"that heartbreak shit is real in these notes. belt the truth over it, I got the harmony"},
+ love:{clean:"warm. that is Steve Lacy sunlight right there. keep it soft, keep it true",
+  raw:"warm as hell. love songs suit you, do not tell anyone I said that"},
+ flex:{clean:"confidence in the pocket. Drake would confess over this, Doja would play with it — your move",
+  raw:"flex shit. pocket is cocky and I respect it. talk your talk over this"},
+ lonely:{clean:"2am notes. Frank Ocean would start mid-memory here. I am listening",
+  raw:"lonely 2am shit. say the thing you almost texted, over these notes"},
+ healing:{clean:"healing sounds like space between notes. neo-soul taught us that — D'Angelo drag, Erykah patience",
+  raw:"healing shit is quiet work. space between notes, that is where you are growing"},
+ hype:{clean:"energy! hyphy Bay bounce in your hands — Vallejo would approve",
+  raw:"turn that shit UP. Bay Area hyphy energy, I am spinning for a reason"},
+ nostalgia:{clean:"that progression remembers something. Midwest emo twinkle does that — diary in chord form",
+  raw:"nostalgia hitting like a damn movie scene. play the memory, not just the notes"}};
+const GHOST_FEELING_PATH={heartbreak:1,love:1,healing:1,lonely:1,
+ nostalgia:1,flex:0,hype:0};
+let _lastFeelingAt=0,_noteTick=0;
+const _feelGFO=ghostFutureObserve;
+ghostFutureObserve=function(midi,source){
+ _feelGFO(midi,source);
+ _noteTick++;
+ if(_noteTick%5===0){
+  GHOST_TRAITS[ghostTraitFromGenre(genreName)]++;
+  ghostTraitsSave();ghostTraitsRender();}
+ const now=Date.now();
+ if(now-_lastFeelingAt<45000||SOUL.sessionNotes<8)return;
+ const sig=soulSignals(false);
+ sig.minorish=/m(?!aj)/.test((typeof G!=="undefined"&&G.prog[0])||"");
+ sig.chillGenre=/soul|r&b|lo-fi|jazz|gospel|reggae/i.test(genreName);
+ const feeling=ghostFeelingFromSignals(sig);
+ if(feeling===GHOST_FEELING_NOW&&now-_lastFeelingAt<120000)return;
+ GHOST_FEELING_NOW=feeling;_lastFeelingAt=now;
+ if(typeof GF!=="undefined"&&GF.paths.length)
+  GF.selected=Math.min(GHOST_FEELING_PATH[feeling]||1,GF.paths.length-1);
+ const lines=GHOST_FEELING_LINES[feeling];
+ if(lines)soulSay(ghostExplicitContext({genre:genreName,mood:SOUL.mood,
+   feeling:feeling,sass:SOUL.sass,style:GHOST_STYLE_NOW})
+  ?lines.raw:lines.clean);
+};
+(function initMusicSoul(){
+ ghostTraitsRender();
+ if(typeof KB!=="undefined"){
+  GHOST_KB_HISTORY.forEach(e=>KB.push(e));
+  if(typeof drawKB==="function")drawKB();}
+ const build=$("#sbBuild");
+ if(build)build.addEventListener("click",()=>{
+  const feeling=$("#sbFeeling").value,style=$("#sbStyle").value;
+  GHOST_FEELING_NOW=feeling;GHOST_STYLE_NOW=style;
+  const plan=ghostSongPlan(feeling,style);
+  GHOST_TRAITS[ghostTraitFromGenre(
+   style==="keyshia"||style==="lacy"||style==="funk"?"soul":
+   style==="trap"||style==="drake"?"trap":
+   style==="emo"?"emo":"pop")]++;
+  ghostTraitsSave();ghostTraitsRender();
+  try{localStorage.setItem("mfv-ghost-songplan",JSON.stringify(plan));}catch(e){}
+  const out=$("#sbOut");
+  if(out)out.innerHTML=
+   "<strong>"+plan.style+" · "+feeling+"</strong> — "+plan.emotion+"<br>"+
+   "<span class=\"cat\">Tempo</span> "+plan.bpm+" BPM<br>"+
+   "<span class=\"cat\">Chords</span> "+plan.chords+"<br>"+
+   "<span class=\"cat\">Hook</span> "+plan.hook+"<br>"+
+   "<span class=\"cat\">Technique</span> "+plan.technique+"<br>"+
+   "<span class=\"cat\">Emotional arc</span> "+plan.arc+"<br>"+
+   "<span class=\"cat\">Verse prompts</span> 1) "+plan.prompts[0]+
+   " 2) "+plan.prompts[1]+" 3) "+plan.prompts[2]+"<br>"+
+   "<span class=\"cat\">Structure</span> "+plan.structure+"<br>"+
+   "<span class=\"cat\">Ghost notes</span> "+plan.ghost;
+  soulSay(ghostExplicitContext({genre:genreName,mood:SOUL.mood,
+    feeling:feeling,sass:SOUL.sass,style:style})
+   ?"plan built. now write the real shit — your words, I just hold the map"
+   :"plan built. your words, your song — I just hold the map. start with the hook");
+ });
+})();
