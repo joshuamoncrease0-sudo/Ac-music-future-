@@ -60,7 +60,13 @@
 
  <div id="view-piano" class="view hidden">
   <div class="hint">Two octaves, multi-touch. Tap low on a key = loud, high = soft. Drag across keys to glide. Hold the pedal and let it ring.</div>
-  <div class="row" id="pianoChords"></div>
+  <div class="row instPick"><label class="pickLabel" for="keysSelect">Keys</label>
+  <select id="keysSelect" aria-label="Keys instrument">
+   <option value="grand">Grand Piano · sampled</option>
+   <option value="rhodes" selected>Rhodes · soul</option>
+   <option value="wurli">Wurlitzer · warm</option>
+  </select></div>
+ <div class="row" id="pianoChords"></div>
   <div id="piano"></div>
   <div class="row"><button id="sustainPedal" class="big"> Hold sustain pedal</button></div>
  </div>
@@ -123,7 +129,33 @@
 </section>
 
 <section id="tab-demo" class="tab">
- <h2>Demo Recorder</h2>
+ <h2>Studio</h2>
+ 
+ <h3 class="seqTitle">Piano Roll</h3>
+ <p class="hint">Tap cells to place notes. Velocity slider sets how hard new notes hit — softer notes look dimmer. One bar, loops with the drum roll.</p>
+ <div class="row">
+  <select id="rollInst" aria-label="Piano roll instrument">
+   <option value="rhodes">Rhodes</option><option value="grand">Grand</option>
+   <option value="guitar">Guitar</option><option value="bass">Bass</option>
+  </select>
+  <select id="rollOctave" aria-label="Piano roll octave">
+   <option value="48">Low · C3</option><option value="60" selected>Mid · C4</option><option value="72">High · C5</option>
+  </select>
+ </div>
+ <div id="pianoRoll" aria-label="Piano roll editor"></div>
+ <h3 class="seqTitle">Drum Roll</h3>
+ <p class="hint">Same bar, drum lanes. Ghost notes = low velocity, accents = high. Swing pushes the off-beats late — that's the soul.</p>
+ <div id="drumRoll" aria-label="Drum roll editor"></div>
+ <label>Velocity <input type="range" id="rollVel" min="10" max="100" value="80"> <span id="rollVelLabel">80</span></label>
+ <label>Swing <input type="range" id="rollSwing" min="0" max="60" value="18"> <span id="rollSwingLabel">18%</span></label>
+ <label>Tempo <input type="range" id="rollTempo" min="55" max="160" value="84"> <span id="rollTempoLabel">84 BPM</span></label>
+ <div class="row">
+  <button id="rollPlay" class="big">Play loop</button>
+  <button id="rollPreset" class="chip">Soul preset</button>
+  <button id="rollClear" class="chip">Clear</button>
+  <button id="rollHuman" class="chip sel">Humanize: on</button>
+ </div>
+ <h3 class="seqTitle">Demo Recorder</h3>
  <p class="hint">Record what you play (any instrument), play it back, save it on this phone.</p>
  <div class="row">
   <button id="recBtn" class="big">● Record</button>
@@ -254,7 +286,7 @@
  <button data-tab="jam"> Jam</button>
  <button data-tab="tuner"> Tuner</button>
  <button data-tab="live"> Live</button>
- <button data-tab="demo"> Demo</button>
+ <button data-tab="demo">Studio</button>
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tonal/browser/tonal.min.js"></script>

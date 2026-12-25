@@ -269,3 +269,19 @@ label{margin:16px 0}
 #ghost{bottom:104px;opacity:.92}
 #ghostBubble{max-width:150px;font-size:11.5px}
 @media (max-width:380px){main,#console{padding-left:14px;padding-right:14px}}
+
+/* ---- piano roll / drum roll editors ---- */
+#pianoRoll,#drumRoll{background:var(--inset);border:1px solid var(--line);border-radius:8px;
+ padding:8px;overflow-x:auto;touch-action:manipulation}
+.rollRow{display:grid;grid-template-columns:38px repeat(16,minmax(26px,1fr));gap:3px;margin-bottom:3px;min-width:520px}
+.rollLabel{font-family:var(--mono);font-size:10px;color:var(--mut);display:flex;align-items:center;
+ justify-content:flex-end;padding-right:6px;letter-spacing:.04em}
+.rollLabel.black{color:var(--dim)}
+.rollCell{height:26px;border-radius:3px;border:1px solid #242529;background:#17181b;padding:0;box-shadow:none}
+.rollCell.beat{background:#1d1e22;border-color:#303138}
+.rollCell.blackRow{background:#121214}
+.rollCell.on{background:linear-gradient(180deg,#d8b45e,#a8893c);border-color:#8a6d2a}
+.rollCell.playing{outline:2px solid rgba(232,228,220,.75);outline-offset:-1px}
+#drumRoll .rollCell{height:32px}
+#drumRoll .rollCell.on{background:linear-gradient(180deg,#e8e4dc,#a8a49c);border-color:#7c7a74}
+#keysSelect,#rollInst,#rollOctave{flex:1;font-size:15px;font-weight:600;padding:12px;border-radius:8px}
