@@ -6,34 +6,62 @@ const nname=m=>NAMES[m%12]+(Math.floor(m/12)-1);
 
 /* ---------- Genres ---------- */
 const GENRES={
- "Midwest Emo":{bpm:132,prog:["Em","C","G","D"],tone:"twinkle",bg:"#160b1e",acc:"#f472b6",acc2:"#22d3ee",scale:[64,66,67,69,71,72,74]},
- "Soul/R&B · Steve Lacy":{bpm:84,prog:["Am7","Dm7","G7","Cmaj7"],tone:"warm",bg:"#1a0f14",acc:"#fb923c",acc2:"#facc15",scale:[69,72,74,76,79,81]},
- "Rap / Trap":{bpm:72,prog:["Am","Am","F","E"],tone:"dark",bg:"#070712",acc:"#a78bfa",acc2:"#34d399",scale:[69,72,76,77,79]},
- "Pop":{bpm:112,prog:["C","G","Am","F"],tone:"bright",bg:"#0d1226",acc:"#38bdf8",acc2:"#f472b6",scale:[60,62,64,67,69,72]},
- "Shoegaze":{bpm:96,prog:["Em","G","D","A"],tone:"wash",bg:"#101018",acc:"#c4b5fd",acc2:"#f9a8d4",scale:[64,67,71,74,76]},
- "Skater Pop-Punk":{bpm:168,prog:["G","D","Em","C"],tone:"crunch",bg:"#0a1408",acc:"#a3e635",acc2:"#facc15",scale:[67,69,71,74,76,79]}
+ "Midwest Emo":{bpm:132,prog:["Em","C","G","D"],tone:"twinkle",bg:"#101012",acc:"#c8a24a",acc2:"#a8893c",scale:[64,66,67,69,71,72,74]},
+ "Soul/R&B · Steve Lacy":{bpm:84,prog:["Am7","Dm7","G7","Cmaj7"],tone:"warm",bg:"#111010",acc:"#c08a4a",acc2:"#bfa05a",scale:[69,72,74,76,79,81]},
+ "Rap / Trap":{bpm:72,prog:["Am","Am","F","E"],tone:"dark",bg:"#0e0e11",acc:"#9a8fb0",acc2:"#8fae7e",scale:[69,72,76,77,79]},
+ "Pop":{bpm:112,prog:["C","G","Am","F"],tone:"bright",bg:"#0f1013",acc:"#8fa3b0",acc2:"#c8a24a",scale:[60,62,64,67,69,72]},
+ "Shoegaze":{bpm:96,prog:["Em","G","D","A"],tone:"wash",bg:"#101012",acc:"#a79db5",acc2:"#b08a94",scale:[64,67,71,74,76]},
+ "Skater Pop-Punk":{bpm:168,prog:["G","D","Em","C"],tone:"crunch",bg:"#0f110e",acc:"#9aa86a",acc2:"#bfa05a",scale:[67,69,71,74,76,79]}
 };
 let genreName="Midwest Emo", G=GENRES[genreName];
 
 /* ---------- Audio core ---------- */
-let AC=null,master,verb,verbGain,delaySend,ampIn,ampOn=true;
+let AC=null,master,verb,verbGain,delaySend,delayWet,ampIn,ampOn=true,analyser,widthGain,driveGain;
+const MIX={master:.82,verb:.38,delay:.30,drive:.45,width:.40};
 function audio(){
  if(AC){if(AC.state==="suspended")AC.resume();return AC;}
  AC=new (window.AudioContext||window.webkitAudioContext)();
- master=AC.createGain();master.gain.value=.9;
+ /* Pro master chain: bus -> glue saturation -> stereo width -> glue comp -> limiter-ish comp -> analyser -> out */
+ master=AC.createGain();master.gain.value=MIX.master;
+ const glue=AC.createWaveShaper();const gc=new Float32Array(1024);
+ for(let i=0;i<1024;i++){const x=i/512-1;gc[i]=Math.tanh(1.35*x)/Math.tanh(1.35)*.94+.06*x*x*x;}
+ glue.curve=gc;glue.oversample="4x";
  const comp=AC.createDynamicsCompressor();
- master.connect(comp);comp.connect(AC.destination);
- // generated impulse reverb
+ comp.threshold.value=-16;comp.knee.value=18;comp.ratio.value=3.2;comp.attack.value=.004;comp.release.value=.18;
+ const limiter=AC.createDynamicsCompressor();
+ limiter.threshold.value=-2.5;limiter.knee.value=0;limiter.ratio.value=16;limiter.attack.value=.001;limiter.release.value=.09;
+ analyser=AC.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.72;
+ /* stereo width: Haas side delay blended under the dry bus, fader-controlled */
+ const widthDelay=AC.createDelay(.05);widthDelay.delayTime.value=.011;
+ const widthFilter=AC.createBiquadFilter();widthFilter.type="highpass";widthFilter.frequency.value=320;
+ widthGain=AC.createGain();widthGain.gain.value=MIX.width*.5;
+ const merge=AC.createGain();
+ master.connect(glue);glue.connect(merge);
+ glue.connect(widthDelay);widthDelay.connect(widthFilter);widthFilter.connect(widthGain);widthGain.connect(merge);
+ merge.connect(comp);comp.connect(limiter);limiter.connect(analyser);analyser.connect(AC.destination);
+ /* Richer stereo reverb: decorrelated L/R impulses, early-reflection taps, HF damping in the tail */
  verb=AC.createConvolver();
- const len=AC.sampleRate*2.2,buf=AC.createBuffer(2,len,AC.sampleRate);
- for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}
- verb.buffer=buf;verbGain=AC.createGain();verbGain.gain.value=.35;
- verb.connect(verbGain);verbGain.connect(master);
- delaySend=AC.createDelay(1);delaySend.delayTime.value=.28;
- const fb=AC.createGain();fb.gain.value=.32;const dw=AC.createGain();dw.gain.value=.18;
- delaySend.connect(fb);fb.connect(delaySend);delaySend.connect(dw);dw.connect(master);
+ const len=Math.floor(AC.sampleRate*3.1),buf=AC.createBuffer(2,len,AC.sampleRate);
+ for(let c=0;c<2;c++){const d=buf.getChannelData(c);let lp=0;
+   const taps=c?[.013,.027,.041,.067]:[.011,.023,.037,.059];
+   for(let i=0;i<len;i++){const t=i/AC.sampleRate;
+     const decay=Math.exp(-t*2.1)*(1-Math.exp(-t*90));
+     const w=(Math.random()*2-1);lp+=.16*(w-lp); /* damped tail */
+     let v=(w*.35+lp*1.15)*decay;
+     for(const tap of taps){const ti=Math.floor(tap*AC.sampleRate);if(i===ti)v+=(c?-.5:.55)*(1-tap*6);}
+     d[i]=v*.62;}}
+ verb.buffer=buf;verbGain=AC.createGain();verbGain.gain.value=MIX.verb;
+ const verbTone=AC.createBiquadFilter();verbTone.type="lowpass";verbTone.frequency.value=6200;
+ verb.connect(verbTone);verbTone.connect(verbGain);verbGain.connect(master);
+ /* tempo-feel delay: filtered feedback so repeats darken like tape */
+ delaySend=AC.createDelay(1.2);delaySend.delayTime.value=.34;
+ const fbFilter=AC.createBiquadFilter();fbFilter.type="lowpass";fbFilter.frequency.value=2600;
+ const fb=AC.createGain();fb.gain.value=.36;delayWet=AC.createGain();delayWet.gain.value=MIX.delay*.6;
+ delaySend.connect(fbFilter);fbFilter.connect(fb);fb.connect(delaySend);
+ delaySend.connect(delayWet);delayWet.connect(master);
+ startScope();
  /* Amp sim: preamp drive -> tone stack -> cabinet IR convolution (generated) */
- ampIn=AC.createGain();ampIn.gain.value=1.4;
+ ampIn=AC.createGain();ampIn.gain.value=.7+MIX.drive*1.6;driveGain=ampIn;
  const drive=AC.createWaveShaper();const dc=new Float32Array(512);
  for(let i=0;i<512;i++){const x=i/256-1;dc[i]=Math.tanh(2.2*x)+0.15*Math.tanh(6*x);}
  drive.curve=dc;drive.oversample="4x";
@@ -78,6 +106,12 @@ function pluck(midi,vel=0.8,opts={}){
  if(ampOn&&!opts.bass){g.connect(ampIn);const wg=AC.createGain();wg.gain.value=.22;g.connect(wg);wg.connect(verb);}
  else out(g,opts.bass?0.08:0.3);
  if(G.tone==="twinkle"||G.tone==="wash"){const s=AC.createGain();s.gain.value=.25;g.connect(s);s.connect(delaySend);}
+ /* velocity layer: pick/finger transient + body thump scale with how hard you hit */
+ if(vel>.25&&!opts.harmonic){const pk=AC.createBufferSource();pk.buffer=noiseBuf(.03);
+   const pf=AC.createBiquadFilter();pf.type="bandpass";pf.frequency.value=opts.bass?900:2400+2600*vel;pf.Q.value=1.1;
+   const pg=AC.createGain();pg.gain.setValueAtTime(vel*(opts.bass?.30:.16),t);
+   pg.gain.exponentialRampToValueAtTime(.0001,t+.035);
+   pk.connect(pf);pf.connect(pg);pg.connect(g);pk.start(t);}
  src.start(t);
  if(opts.harmonic){ // bell-like octave partial over the string
    const o=AC.createOscillator(),og=AC.createGain();o.type="sine";o.frequency.value=f*2;
@@ -110,11 +144,16 @@ function pianoNote(midi,vel=0.8,opts={}){
  g.gain.exponentialRampToValueAtTime(.0001,t+(opts.sustain||sustainOn?5.2:2.6));
  const flt=AC.createBiquadFilter();flt.type="lowpass";flt.frequency.value=G.tone==="warm"?2200:4200;
  [1,2,3,4].forEach((h,i)=>{
-   const o=AC.createOscillator();o.type=i?"sine":"triangle";o.frequency.value=f*h;
+   const o=AC.createOscillator();o.type=i?"sine":"triangle";o.frequency.value=f*h*(1+(i?0:(Math.random()-.5)*.0006));
    const og=AC.createGain();og.gain.value=[1,.45,.18,.07][i];
    o.connect(og);og.connect(flt);o.start(t);o.stop(t+(opts.sustain||sustainOn?5.4:2.7));
  });
  flt.connect(g);
+ /* hammer/felt transient, velocity-layered */
+ const hm=AC.createBufferSource();hm.buffer=noiseBuf(.04);
+ const hf=AC.createBiquadFilter();hf.type="bandpass";hf.frequency.value=1400+1800*vel;hf.Q.value=.9;
+ const hg=AC.createGain();hg.gain.setValueAtTime(vel*.12,t);hg.gain.exponentialRampToValueAtTime(.0001,t+.05);
+ hm.connect(hf);hf.connect(hg);hg.connect(g);hm.start(t);
  [730,1090,2440].forEach((ff,i)=>{const bp=AC.createBiquadFilter();
    bp.type="bandpass";bp.frequency.value=ff*(vStyle==="Choir"?.9:1);bp.Q.value=6;
    const bg=AC.createGain();bg.gain.value=[.5,.32,.16][i];
@@ -279,7 +318,7 @@ function expressiveBoard(el,openArr,isBass){
    let technique=harmonic?"harmonic ✨ light touch, bell tone":(isBass?"bass note":"lead note");
    for(const [pid,v] of activeVoices){
      if(v.string===si&&v.isBass===isBass&&pid!==e.pointerId){
-       technique=fr>v.fret?"hammer-on 🔨 no pick, finger slams the note":
+       technique=fr>v.fret?"hammer-on  no pick, finger slams the note":
                  fr<v.fret?"pull-off ↩ finger flicks off to the lower note":technique;
        v.voice.stop(.05);activeVoices.delete(pid);
      }
@@ -399,7 +438,7 @@ function strum(dir=1,vel=.85){
    const vel=.35+relY*.65; // low on key = loud, high = soft
    pianoNote(+k.dataset.midi,vel,{sustain:sustainOn});
    k.classList.add("on");setTimeout(()=>k.classList.remove("on"),sustainOn?650:240);
-   if(glide)techSay("piano glide 🎹 drag across keys, let it pour");
+   if(glide)techSay("piano glide  drag across keys, let it pour");
  };
  p.addEventListener("pointerdown",e=>{e.preventDefault();audio();
    try{p.setPointerCapture(e.pointerId);}catch(err){}hitKey(e,false);});
@@ -449,47 +488,47 @@ const ANAT_VOWEL={Pop:"ee → eh",Rock:"ah",Scream:"AHHH",Rap:"uh · uh · uh",C
 let anat={open:0,target:0,wide:.5,cord:0,breath:0,style:"Soul",midi:69,history:[],raf:null,until:0};
 function anatomySVG(){return `
 <div style="display:flex;justify-content:space-between;align-items:baseline">
- <span class="anatTitle">👄 See the sound</span><span class="anatNote">—</span></div>
+ <span class="anatTitle"> See the sound</span><span class="anatNote">—</span></div>
 <svg viewBox="0 0 340 190" role="img" aria-label="Singing anatomy diagram">
- <defs><linearGradient id="skinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe4e6"/><stop offset="1" stop-color="#fda4af"/></linearGradient>
- <linearGradient id="throatG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f1d1d"/><stop offset="1" stop-color="#450a0a"/></linearGradient></defs>
+ <defs><linearGradient id="skinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8ddd6"/><stop offset="1" stop-color="#b08a86"/></linearGradient>
+ <linearGradient id="throatG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c2e2a"/><stop offset="1" stop-color="#450a0a"/></linearGradient></defs>
  <!-- head profile -->
  <path d="M78 12 Q132 12 138 62 L146 92 Q147 100 138 101 L132 102 Q138 112 130 118 Q136 132 122 140 Q96 156 74 142 Q52 128 54 84 Q55 30 78 12Z" fill="url(#skinG)" opacity=".95"/>
  <circle cx="112" cy="58" r="4" fill="#1f2937"/>
- <path d="M58 30 Q54 90 66 128" stroke="#a855f7" stroke-width="13" fill="none" stroke-linecap="round" opacity=".85"/>
+ <path d="M58 30 Q54 90 66 128" stroke="#6b5f7a" stroke-width="13" fill="none" stroke-linecap="round" opacity=".85"/>
  <!-- mouth cavity + tongue + lips -->
- <ellipse class="mouthHole" cx="126" cy="108" rx="7" ry="2" fill="#881337"/>
- <path class="tongue" d="M104 122 Q118 114 130 120 Q118 128 104 122Z" fill="#f472b6"/>
- <path class="lipTop" d="M116 102 Q128 98 140 103" stroke="#be185d" stroke-width="4" fill="none" stroke-linecap="round"/>
- <path class="jaw" d="M96 140 Q118 150 132 132" stroke="#e11d48" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
+ <ellipse class="mouthHole" cx="126" cy="108" rx="7" ry="2" fill="#5c2e2a"/>
+ <path class="tongue" d="M104 122 Q118 114 130 120 Q118 128 104 122Z" fill="#c8a24a"/>
+ <path class="lipTop" d="M116 102 Q128 98 140 103" stroke="#8a5a52" stroke-width="4" fill="none" stroke-linecap="round"/>
+ <path class="jaw" d="M96 140 Q118 150 132 132" stroke="#9a4a44" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
  <!-- airway: mouth -> throat -> lungs -->
- <path d="M112 116 Q104 140 106 158" stroke="#22d3ee" stroke-width="7" fill="none" opacity=".35" stroke-linecap="round"/>
- <circle class="airDot" cx="128" cy="108" r="3" fill="#22d3ee" opacity="0"/>
- <circle class="airDot" cx="142" cy="104" r="2.4" fill="#22d3ee" opacity="0"/>
- <circle class="airDot" cx="156" cy="100" r="1.8" fill="#22d3ee" opacity="0"/>
+ <path d="M112 116 Q104 140 106 158" stroke="#a8893c" stroke-width="7" fill="none" opacity=".35" stroke-linecap="round"/>
+ <circle class="airDot" cx="128" cy="108" r="3" fill="#a8893c" opacity="0"/>
+ <circle class="airDot" cx="142" cy="104" r="2.4" fill="#a8893c" opacity="0"/>
+ <circle class="airDot" cx="156" cy="100" r="1.8" fill="#a8893c" opacity="0"/>
  <!-- throat / larynx cross-section -->
  <g transform="translate(196,18)">
-  <text x="42" y="0" text-anchor="middle" fill="#f7f2ff" font-size="11" font-weight="800" letter-spacing="2">THROAT</text>
+  <text x="42" y="0" text-anchor="middle" fill="#e8e4dc" font-size="11" font-weight="800" letter-spacing="2">THROAT</text>
   <path d="M18 8 L66 8 L58 74 L58 128 L26 128 L26 74Z" fill="url(#throatG)" opacity=".92"/>
-  <path d="M26 74 Q42 62 58 74" stroke="#fda4af" stroke-width="3" fill="none" opacity=".6"/>
-  <path class="cordL" d="M26 82 L42 88 L26 96Z" fill="#fbcfe8"/>
-  <path class="cordR" d="M58 82 L42 88 L58 96Z" fill="#f9a8d4"/>
-  <circle class="cordGlow" cx="42" cy="88" r="7" fill="#22d3ee" opacity="0"/>
-  <path d="M34 128 L34 146 M50 128 L50 146" stroke="#22d3ee" stroke-width="5" opacity=".4" stroke-linecap="round"/>
-  <text x="42" y="162" text-anchor="middle" fill="rgba(247,242,255,.65)" font-size="10">vocal cords vibrate</text>
+  <path d="M26 74 Q42 62 58 74" stroke="#b08a86" stroke-width="3" fill="none" opacity=".6"/>
+  <path class="cordL" d="M26 82 L42 88 L26 96Z" fill="#d8c9a8"/>
+  <path class="cordR" d="M58 82 L42 88 L58 96Z" fill="#b08a94"/>
+  <circle class="cordGlow" cx="42" cy="88" r="7" fill="#a8893c" opacity="0"/>
+  <path d="M34 128 L34 146 M50 128 L50 146" stroke="#a8893c" stroke-width="5" opacity=".4" stroke-linecap="round"/>
+  <text x="42" y="162" text-anchor="middle" fill="rgba(232,228,220,.65)" font-size="10">vocal cords vibrate</text>
  </g>
  <!-- lungs / breath -->
  <g transform="translate(282,58)">
-  <path class="lungL" d="M0 0 Q-22 8 -20 44 Q-18 72 2 70 Q10 40 6 6Z" fill="#38bdf8" opacity=".55"/>
-  <path class="lungR" d="M16 0 Q38 8 36 44 Q34 72 14 70 Q6 40 10 6Z" fill="#38bdf8" opacity=".55"/>
-  <text x="8" y="92" text-anchor="middle" fill="rgba(247,242,255,.65)" font-size="10">breath</text>
+  <path class="lungL" d="M0 0 Q-22 8 -20 44 Q-18 72 2 70 Q10 40 6 6Z" fill="#8fa3b0" opacity=".55"/>
+  <path class="lungR" d="M16 0 Q38 8 36 44 Q34 72 14 70 Q6 40 10 6Z" fill="#8fa3b0" opacity=".55"/>
+  <text x="8" y="92" text-anchor="middle" fill="rgba(232,228,220,.65)" font-size="10">breath</text>
  </g>
 </svg>
 <svg viewBox="0 0 340 74" role="img" aria-label="Pitch line">
  <line x1="8" y1="14" x2="332" y2="14" stroke="rgba(255,255,255,.14)"/><line x1="8" y1="37" x2="332" y2="37" stroke="rgba(255,255,255,.14)"/><line x1="8" y1="60" x2="332" y2="60" stroke="rgba(255,255,255,.14)"/>
- <text x="8" y="11" fill="rgba(247,242,255,.55)" font-size="9">high</text><text x="8" y="72" fill="rgba(247,242,255,.55)" font-size="9">low · pitch line your voice travels</text>
- <polyline class="pitchPath" fill="none" stroke="#f472b6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" points=""/>
- <circle class="pitchDot" r="5" fill="#22d3ee" opacity="0"/>
+ <text x="8" y="11" fill="rgba(232,228,220,.55)" font-size="9">high</text><text x="8" y="72" fill="rgba(232,228,220,.55)" font-size="9">low · pitch line your voice travels</text>
+ <polyline class="pitchPath" fill="none" stroke="#c8a24a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" points=""/>
+ <circle class="pitchDot" r="5" fill="#a8893c" opacity="0"/>
 </svg>
 <div class="breathLabel">BREATH / AIRFLOW · <span class="vowelLabel">—</span></div>
 <div class="breathTrack"><div class="breathFill"></div></div>
@@ -637,7 +676,7 @@ function ghostHarmonize(midi){
    g.gain.exponentialRampToValueAtTime(.0001,t+1.1);
    o.connect(g);out(g,.6);o.start(t);o.stop(t+1.2);ghostSing(harm);
  },180);
- if(Math.random()<.35)ghostSay(pick(["harmonizing, not copying. there's a difference 😌","tapped in. you're welcome","ghost note activated 👻"]));
+ if(Math.random()<.35)ghostSay(pick(["harmonizing, not copying. there's a difference ","tapped in. you're welcome","ghost note activated "]));
 }
 $("#ghostMute").onclick=e=>{ghostMuted=!ghostMuted;e.target.textContent=ghostMuted?"Unmute her":"Mute her";
  $("#ghostBubble").textContent=ghostMuted?"fine. silent era.":"SHE'S BACK.";};
@@ -766,13 +805,13 @@ $("#voicePads").innerHTML=[60,62,64,67,69,72,74,76].map(m=>`<button class="pad" 
 $$("#voicePads button").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();voiceNote(+b.dataset.vm);}));
 $("#unlock").onclick=()=>{
  audio();AC.resume();initTone();
- $("#status").textContent="Audio ON ✓ guitar → piano → drums → voice";
+ $("#status").textContent="ENGINE LIVE · guitar / piano / drums / voice";
  strum(1,.8);
  setTimeout(()=>pianoNote(64,.9),650);
  setTimeout(()=>{drum("kick");drum("hat");},1200);
  setTimeout(()=>drum("snare"),1450);
  setTimeout(()=>voiceNote(69),1750);
- ghostSay("HEAR THAT? we're so back.");
+ ghostSay("engine live. play something real.");
 };
 
 /* ---------- Tone.js enhancement layer (CDN, native fallback) ---------- */
@@ -790,7 +829,7 @@ async function initTone(){
   toneSnare=new Tone.NoiseSynth({noise:{type:"pink"},envelope:{decay:.16}}).connect(verbT);
   toneHat=new Tone.MetalSynth({envelope:{attack:.001,decay:.06,release:.03},harmonicity:5.1}).toDestination();
   toneReady=true;
-  $("#status").textContent="Audio ON ✓ Tone.js engine + amp sim + theory brain loaded";
+  $("#status").textContent="ENGINE LIVE · Tone.js + amp sim + master chain";
  }catch(e){/* native engine still works */}
 }
 const _pianoNative=pianoNote;
@@ -839,7 +878,7 @@ ghostHarmonize=function(midi){
    g.gain.exponentialRampToValueAtTime(.0001,t+1.2);
    o.connect(g);out(g,.6);o.start(t);vib.start(t);o.stop(t+1.3);vib.stop(t+1.3);
  },180);
- if(Math.random()<.35)ghostSay(pick(["in-key harmony. theory brain engaged 🧠","tapped in, on scale, obviously","ghost note → "+nname(harm)+" 👻"]));
+ if(Math.random()<.35)ghostSay(pick(["in-key harmony. theory brain engaged ","tapped in, on scale, obviously","ghost note → "+nname(harm)+" "]));
 };
 
 /* ---------- Live instrument mic: Pitchy (McLeod) + autocorrelation fallback ---------- */
@@ -887,7 +926,7 @@ async function toggleMic(){
  const btn=$("#micToggle");
  if(micOn){micOn=false;cancelAnimationFrame(micRAF);
    if(micStream)micStream.getTracks().forEach(t=>t.stop());
-   btn.textContent="🎤 Start Listening";$("#tunerNote").textContent="—";
+   btn.textContent=" Start Listening";$("#tunerNote").textContent="—";
    $("#tunerCents").textContent="mic off";return;}
  if(uniOn)stopUniMic(); // one mic at a time: tuner + live share the ear
  audio();
@@ -906,7 +945,7 @@ async function toggleMic(){
    }catch(e){pitchDetector=null;}
  }
  micOn=true;btn.textContent="⏹ Stop Listening";
- ghostSay("I'M LISTENING. play your real guitar. no pressure 😌");
+ ghostSay("I'M LISTENING. play your real guitar. no pressure ");
  const loop=()=>{
    if(!micOn)return;
    analyser.getFloatTimeDomainData(buf);
@@ -972,12 +1011,12 @@ function buildDrums(){
        drum(kind,rollVel*(0.82+Math.random()*.3),{noGhost:true});
        pad.classList.add("hit");setTimeout(()=>pad.classList.remove("hit"),70);
      },92);
-     techSay("press roll 🥁 hold it, strokes build like a real roll");
+     techSay("press roll  hold it, strokes build like a real roll");
    }else if(drumTech==="choke"&&(kind==="crash"||kind==="ride"||kind==="openHat")){
      drum(kind,vel);techSay("grab the cymbal on release to choke it");
    }else{
      drumTechnique(kind,vel,drumTech);
-     techSay(drumTech==="ghost"?"ghost note 👻 barely there, all feel":
+     techSay(drumTech==="ghost"?"ghost note  barely there, all feel":
        drumTech==="flam"?"flam: grace note + main hit, fat and wide":
        drumTech==="drag"?"drag: two grace strokes into the accent":
        vel>.85?"center hit — full crack":vel<.55?"edge hit — soft, ghosty":"pad hit, velocity by position");
@@ -1095,9 +1134,9 @@ $("#palmPressure").oninput=e=>{
 (function(){
  const pedal=$("#sustainPedal");if(!pedal)return;
  const on=e=>{e.preventDefault();audio();sustainOn=true;pedal.classList.add("on");
-   pedal.textContent="🦶 Pedal DOWN — ringing";};
+   pedal.textContent=" Pedal DOWN — ringing";};
  const off=()=>{sustainOn=false;pedal.classList.remove("on");
-   pedal.textContent="🦶 Hold sustain pedal";};
+   pedal.textContent=" Hold sustain pedal";};
  pedal.addEventListener("pointerdown",on);
  pedal.addEventListener("pointerup",off);
  pedal.addEventListener("pointercancel",off);
@@ -1113,6 +1152,7 @@ const TUNINGS={
  "Guitar · DADGAD":{inst:"guitar",strings:[["6 · D",38],["5 · A",45],["4 · D",50],["3 · G",55],["2 · A",57],["1 · d",62]]},
  "Guitar · FACGCE (Midwest emo)":{inst:"guitar",strings:[["6 · F",41],["5 · A",45],["4 · C",48],["3 · G",55],["2 · C",60],["1 · e",64]]},
  "Guitar · Half-step down":{inst:"guitar",strings:[["6 · E♭",39],["5 · A♭",44],["4 · D♭",49],["3 · G♭",54],["2 · B♭",58],["1 · e♭",63]]},
+ "Song · Coldplay — Yellow (E A B G B E♭)":{inst:"guitar",strings:[["6 · E",40],["5 · A",45],["4 · B",47],["3 · G",55],["2 · B",59],["1 · e♭",63]]},
  "Bass · Standard":{inst:"bass",strings:[["4 · E",28],["3 · A",33],["2 · D",38],["1 · G",43]]},
  "Ukulele · Standard":{inst:"uke",strings:[["4 · G",67],["3 · C",60],["2 · E",64],["1 · A",69]]},
  "Violin · Standard":{inst:"violin",strings:[["4 · G",55],["3 · D",62],["2 · A",69],["1 · E",76]]},
@@ -1129,7 +1169,7 @@ try{uniDisplay=localStorage.getItem("mfv-tuner-display")==="numbers"?"numbers":"
 const spellNote=midi=>NAMES[midi%12].replace("#"," sharp")+(NAMES[midi%12].includes("#")?"":" natural");
 function uniWordsFor(cents){
  const abs=Math.abs(cents),dir=cents<0?"flat":"sharp",turn=cents<0?"turn up":"turn down",arrow=cents<0?"↑":"↓";
- if(abs<=5)return{main:"perfect — that's the note 🎯",hint:"✓ PERFECT — hold it, don't touch that peg"};
+ if(abs<=5)return{main:"perfect — that's the note ",hint:"✓ PERFECT — hold it, don't touch that peg"};
  if(abs<=15)return{main:"almost there — a tiny bit "+dir,hint:turn+" slowly "+arrow+" just a hair"};
  if(abs<=35)return{main:"a little "+dir,hint:turn+" slowly "+arrow};
  if(abs<=70)return{main:"pretty "+dir,hint:"keep "+turn.replace("turn","turning")+" "+arrow};
@@ -1192,7 +1232,7 @@ function uniResetDisplay(msg){
 function uniCelebrate(idx){
  const strings=uniCurrent().strings;
  if(uniDone.size>=strings.length){
-   ghostSay(pick(["ALL STRINGS IN TUNE. she's SINGING now 😭🔥",
+   ghostSay(pick(["ALL STRINGS IN TUNE. she's SINGING now ",
      "fully tuned!! go make something pretty, immediately",
      "that guitar is legally a weapon now. play."]));
    ghostSing(strings[strings.length-1][1]+12);
@@ -1243,7 +1283,7 @@ function stopUniMic(){
  uniOn=false;cancelAnimationFrame(uniRAF);
  if(uniStream)uniStream.getTracks().forEach(t=>t.stop());
  uniStream=null;
- $("#uniMic").textContent="🎤 Start Tuner";
+ $("#uniMic").textContent=" Start Tuner";
  uniResetDisplay("tuner off — tap Start when ready");
 }
 async function toggleUniMic(){
@@ -1266,7 +1306,7 @@ async function toggleUniMic(){
  }
  uniOn=true;$("#uniMic").textContent="⏹ Stop Tuner";
  uniResetDisplay("listening… play one string");
- ghostSay("tuner ears ON. one string, let it ring 🎯");
+ ghostSay("tuner ears ON. one string, let it ring ");
  const loop=()=>{
    if(!uniOn)return;
    analyser.getFloatTimeDomainData(buf);
@@ -1292,7 +1332,7 @@ async function toggleUniMic(){
  let ticks="";
  for(let c=-50;c<=50;c+=10){
    const a=(c*.9-90)*Math.PI/180,r1=c===0?112:122,r2=134;
-   ticks+=`<line x1="${(160+r1*Math.cos(a)).toFixed(1)}" y1="${(170+r1*Math.sin(a)).toFixed(1)}" x2="${(160+r2*Math.cos(a)).toFixed(1)}" y2="${(170+r2*Math.sin(a)).toFixed(1)}" stroke="rgba(247,242,255,${c===0?.9:.4})" stroke-width="${c===0?3:2}"/>`;
+   ticks+=`<line x1="${(160+r1*Math.cos(a)).toFixed(1)}" y1="${(170+r1*Math.sin(a)).toFixed(1)}" x2="${(160+r2*Math.cos(a)).toFixed(1)}" y2="${(170+r2*Math.sin(a)).toFixed(1)}" stroke="rgba(232,228,220,${c===0?.9:.4})" stroke-width="${c===0?3:2}"/>`;
  }
  $("#uniTicks").innerHTML=ticks;
  $("#uniMic").onclick=toggleUniMic;
@@ -1358,7 +1398,7 @@ function uniStartCustom(){
  renderUniStrings();uniLoadEditor(0);
  $("#uniTarget").textContent="custom tuning — tap a string, set its note";
  $("#uniHint").textContent="any string, any note. make it yours";
- ghostSay("custom tuning mode ✏️ low E down to D for one song? say less.");
+ ghostSay("custom tuning mode ✏ low E down to D for one song? say less.");
 }
 function uniLoadSaved(name){
  const t=uniSavedList().find(x=>x.name===name);
@@ -1420,4 +1460,42 @@ function uniLoadSaved(name){
    $("#uniDeleteSaved").classList.add("hidden");
    $("#tunerPreset").value=uniPreset;
  };
+})();
+
+/* ---------- Console: mixer faders + live waveform/meter ---------- */
+function startScope(){
+ const cv=$("#waveform");if(!cv||!analyser||startScope.on)return;startScope.on=true;
+ const ctx=cv.getContext("2d"),data=new Uint8Array(analyser.fftSize);
+ const dot=document.querySelector(".recDot");if(dot)dot.classList.add("live");
+ (function draw(){
+  requestAnimationFrame(draw);
+  analyser.getByteTimeDomainData(data);
+  const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle="rgba(200,162,74,.16)";ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();
+  ctx.strokeStyle="#c8a24a";ctx.lineWidth=2;ctx.beginPath();
+  let peak=0;const step=Math.ceil(data.length/W);
+  for(let x=0;x<W;x++){let mn=255,mx=0;
+    for(let j=0;j<step;j++){const v=data[x*step+j]||128;if(v<mn)mn=v;if(v>mx)mx=v;}
+    peak=Math.max(peak,Math.abs(mx-128),Math.abs(128-mn));
+    ctx.moveTo(x,(mn/255)*H);ctx.lineTo(x,(mx/255)*H);}
+  ctx.stroke();
+  const fill=$("#meterFill");if(fill)fill.style.height=Math.min(100,peak/128*118)+"%";
+ })();
+}
+(function initMixer(){
+ const bind=(id,key,apply,fmt)=>{
+  const el=$(id);if(!el)return;
+  el.addEventListener("input",()=>{
+   MIX[key]=el.value/100;audio();apply(MIX[key]);
+   const db=$("#db"+id.slice(4));if(db)db.textContent=fmt(MIX[key]);
+  });
+ };
+ const pct=v=>Math.round(v*100);
+ bind("#mixMaster","master",v=>{if(master)master.gain.setTargetAtTime(v,AC.currentTime,.03);},
+   v=>v<=0?"-inf":(20*Math.log10(v)).toFixed(0)+" dB");
+ bind("#mixVerb","verb",v=>{if(verbGain)verbGain.gain.setTargetAtTime(v,AC.currentTime,.03);},pct);
+ bind("#mixDelay","delay",v=>{if(delayWet)delayWet.gain.setTargetAtTime(v*.6,AC.currentTime,.03);},pct);
+ bind("#mixDrive","drive",v=>{if(driveGain)driveGain.gain.setTargetAtTime(.7+v*1.6,AC.currentTime,.03);},pct);
+ bind("#mixWidth","width",v=>{if(widthGain)widthGain.gain.setTargetAtTime(v*.5,AC.currentTime,.03);},pct);
 })();

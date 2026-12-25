@@ -2,16 +2,26 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Music Future Vision</title><link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,900;1,9..144,600&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head>
 <body>
 <header>
- <div class="logo">Music <em>Future</em> Vision</div>
+ <div class="logo"><span class="mark">MFV</span><span class="wordmark">Music Future Vision<small>STUDIO</small></span></div>
  <select id="genre" aria-label="Genre"></select>
- <button id="unlock">🔊 Sound ON + Test</button>
+ <button id="unlock"> Power · Sound Check</button>
 </header>
 <div id="status">Tap Sound ON first (iPhone). Silent switch off, volume up.</div>
 
+<div id="console">
+ <div class="consoleTop"><span class="recDot"></span><span id="consoleLabel">MASTER BUS</span><canvas id="waveform" width="640" height="72" aria-label="Live waveform"></canvas><div id="meter"><div id="meterFill"></div></div></div>
+ <div id="mixer" aria-label="Mixer channel strips">
+  <div class="strip"><label>MASTER</label><input type="range" id="mixMaster" min="0" max="100" value="82"><span class="db" id="dbMaster">-3 dB</span></div>
+  <div class="strip"><label>REVERB</label><input type="range" id="mixVerb" min="0" max="100" value="38"><span class="db" id="dbVerb">38</span></div>
+  <div class="strip"><label>DELAY</label><input type="range" id="mixDelay" min="0" max="100" value="30"><span class="db" id="dbDelay">30</span></div>
+  <div class="strip"><label>DRIVE</label><input type="range" id="mixDrive" min="0" max="100" value="45"><span class="db" id="dbDrive">45</span></div>
+  <div class="strip"><label>WIDTH</label><input type="range" id="mixWidth" min="0" max="100" value="40"><span class="db" id="dbWidth">40</span></div>
+ </div>
+</div>
 <main>
 <section id="tab-play" class="tab active">
  <div class="row" id="instRow">
@@ -19,14 +29,14 @@
   <button data-inst="piano" class="chip">Piano</button>
   <button data-inst="bass" class="chip">Bass</button>
   <button data-inst="voice" class="chip">Voice</button>
-  <button data-inst="drums" class="chip">🥁 Drums</button>
+  <button data-inst="drums" class="chip"> Drums</button>
  </div>
 
  <div id="view-guitar" class="view">
-  <div class="hint">Chords: hold fingers (2 = Em, 3 = G), swipe STRUM with the other hand. Lead: play a fret, drag ↑ to bend, shake for vibrato, slide across frets, tap higher fret = hammer-on, lift = pull-off, light touch at top edge = harmonic ✨</div>
+  <div class="hint">Chords: hold fingers (2 = Em, 3 = G), swipe STRUM with the other hand. Lead: play a fret, drag ↑ to bend, shake for vibrato, slide across frets, tap higher fret = hammer-on, lift = pull-off, light touch at top edge = harmonic </div>
   <div class="row">
-   <button id="gModeChord" class="chip sel">🤚 Chord fingers</button>
-   <button id="gModeLead" class="chip">🎸 Lead techniques</button>
+   <button id="gModeChord" class="chip sel"> Chord fingers</button>
+   <button id="gModeLead" class="chip"> Lead techniques</button>
   </div>
   <div class="row" id="chordLocks"></div>
   <div id="chordName">Open strings</div>
@@ -46,7 +56,7 @@
   <div class="hint">Two octaves, multi-touch. Tap low on a key = loud, high = soft. Drag across keys to glide. Hold the pedal and let it ring.</div>
   <div class="row" id="pianoChords"></div>
   <div id="piano"></div>
-  <div class="row"><button id="sustainPedal" class="big">🦶 Hold sustain pedal</button></div>
+  <div class="row"><button id="sustainPedal" class="big"> Hold sustain pedal</button></div>
  </div>
 
  <div id="view-bass" class="view hidden">
@@ -112,13 +122,13 @@
  <div class="row">
   <button id="recBtn" class="big">● Record</button>
   <button id="playBtn" class="big">▶ Play</button>
-  <button id="saveBtn" class="big">💾 Save</button>
+  <button id="saveBtn" class="big"> Save</button>
  </div>
  <div id="demoInfo">No notes yet.</div>
  <ul id="demoList"></ul>
 </section>
 <section id="tab-tuner" class="tab">
- <h2>🎯 Tuner</h2>
+ <h2> Tuner</h2>
  <p class="hint">Tune anything. Pick your instrument, tap Start, play one string at a time — it finds the string for you. Tap a string to lock onto it + hear its reference tone. Headphones stop feedback.</p>
  <div class="row">
   <select id="tunerPreset" aria-label="Instrument and tuning">
@@ -128,6 +138,7 @@
     <option>Guitar · DADGAD</option>
     <option>Guitar · FACGCE (Midwest emo)</option>
     <option>Guitar · Half-step down</option>
+    <option>Song · Coldplay — Yellow (E A B G B E♭)</option>
    </optgroup>
    <optgroup label="More instruments">
     <option>Bass · Standard</option>
@@ -135,7 +146,7 @@
     <option>Violin · Standard</option>
     <option>Chromatic · any instrument</option>
    </optgroup>
-   <optgroup label="★ My tunings / songs" id="uniSavedGroup"></optgroup>
+   <optgroup label=" My tunings / songs" id="uniSavedGroup"></optgroup>
   </select>
   <select id="a4Select" aria-label="A4 calibration">
    <option value="440">A4 = 440</option>
@@ -143,21 +154,21 @@
    <option value="432">A4 = 432</option>
   </select>
  </div>
- <div class="row"><button id="uniMic" class="big">🎤 Start Tuner</button></div>
+ <div class="row"><button id="uniMic" class="big"> Start Tuner</button></div>
  <div class="row" id="uniDisplayRow">
-  <button id="uniWords" class="chip sel">💬 Words</button>
-  <button id="uniNumbers" class="chip">🔢 Numbers</button>
+  <button id="uniWords" class="chip sel"> Words</button>
+  <button id="uniNumbers" class="chip"> Numbers</button>
   <span class="hint">Words = plain language · Numbers = Hz + cents</span>
  </div>
  <div id="uniGauge">
   <svg viewBox="0 0 320 190" aria-label="Tuning needle">
    <path d="M30 170 A140 140 0 0 1 290 170" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="14" stroke-linecap="round"/>
-   <path d="M145.6 32.2 A140 140 0 0 1 174.4 32.2" fill="none" stroke="#34d399" stroke-width="14" stroke-linecap="round" opacity=".85"/>
+   <path d="M145.6 32.2 A140 140 0 0 1 174.4 32.2" fill="none" stroke="#c8a24a" stroke-width="14" stroke-linecap="round" opacity=".85"/>
    <g id="uniTicks"></g>
-   <g id="uniNeedleG"><line x1="160" y1="170" x2="160" y2="48" stroke="#f472b6" stroke-width="5" stroke-linecap="round"/></g>
-   <circle cx="160" cy="170" r="11" fill="#f7f2ff"/>
-   <text x="34" y="188" fill="rgba(247,242,255,.6)" font-size="13" font-weight="700">♭ flat</text>
-   <text x="252" y="188" fill="rgba(247,242,255,.6)" font-size="13" font-weight="700">sharp ♯</text>
+   <g id="uniNeedleG"><line x1="160" y1="170" x2="160" y2="48" stroke="#e8e4dc" stroke-width="5" stroke-linecap="round"/></g>
+   <circle cx="160" cy="170" r="11" fill="#e8e4dc"/>
+   <text x="34" y="188" fill="rgba(232,228,220,.55)" font-size="13" font-weight="700"> flat</text>
+   <text x="252" y="188" fill="rgba(232,228,220,.55)" font-size="13" font-weight="700">sharp </text>
   </svg>
   <div id="uniNote">—</div>
   <div id="uniTarget">pick a tuning, tap Start</div>
@@ -166,11 +177,11 @@
  </div>
  <div id="uniStrings"></div>
  <div class="row">
-  <button id="uniAuto" class="chip sel">🤖 Auto-detect string</button>
+  <button id="uniAuto" class="chip sel"> Auto-detect string</button>
   <button id="uniPlayAll" class="chip">▶ Hear all strings</button>
   <span id="uniProgress" class="hint"></span>
  </div>
- <div class="row"><button id="uniCustomBtn" class="big">✏️ Custom tuning — any string, any note</button></div>
+ <div class="row"><button id="uniCustomBtn" class="big"> Custom tuning — any string, any note</button></div>
  <div id="uniEditor" class="hidden">
   <div id="uniEditTitle">Set target note</div>
   <p class="hint">Tap a string above, then set its exact target — like tuning your low E down to D for one song. The tuner guides that string to that exact note.</p>
@@ -187,16 +198,16 @@
   </div>
   <div class="row">
    <input id="uniSaveName" placeholder="Name it — song / tuning name" maxlength="40">
-   <button id="uniSave" class="chip">💾 Save tuning</button>
+   <button id="uniSave" class="chip"> Save tuning</button>
    <button id="uniDeleteSaved" class="chip small hidden">Delete saved</button>
   </div>
  </div>
 </section>
 
 <section id="tab-live" class="tab">
- <h2>🎤 Live Instrument</h2>
+ <h2> Live Instrument</h2>
  <p class="hint">Plug in your real guitar / sing. Mic pitch detection (Pitchy McLeod method) hears you, shows the note, Ghost harmonizes with what you actually play. Monophonic = one note at a time works best. Headphones stop feedback.</p>
- <div class="row"><button id="micToggle" class="big">🎤 Start Listening</button></div>
+ <div class="row"><button id="micToggle" class="big"> Start Listening</button></div>
  <div id="tunerNote">—</div>
  <div id="tunerCents">tap start, allow mic</div>
  <div id="tunerBar"><div id="tunerNeedle"></div></div>
@@ -206,38 +217,38 @@
 </main>
 
 <div id="ghost">
- <div id="ghostBubble">yo. tap Sound ON, then strum something pretty.</div>
- <svg viewBox="0 0 120 200" width="84" height="140" aria-label="Ghost companion">
-  <defs><linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9a8d4"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
-  <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+ <div id="ghostBubble">Sound check, then play.</div>
+ <svg viewBox="0 0 120 200" width="66" height="110" aria-label="Ghost companion">
+  <defs><linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8b0c4"/><stop offset="1" stop-color="#5b5468"/></linearGradient>
+  <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#2a2a30"/></linearGradient></defs>
   <ellipse cx="60" cy="192" rx="30" ry="6" fill="rgba(0,0,0,.35)"/>
   <path d="M28 38 Q20 110 34 140 L46 96 L48 40Z" fill="url(#hair)"/>
   <path d="M92 38 Q100 110 86 140 L74 96 L72 40Z" fill="url(#hair)"/>
-  <circle cx="60" cy="42" r="26" fill="#ffe4e6"/>
+  <circle cx="60" cy="42" r="26" fill="#e8ddd6"/>
   <path d="M34 40 Q36 12 60 12 Q84 12 86 40 Q74 26 60 28 Q46 26 34 40Z" fill="url(#hair)"/>
   <circle cx="50" cy="44" r="3.4" fill="#111"/><circle cx="70" cy="44" r="3.4" fill="#111"/>
   <circle cx="51.2" cy="42.8" r="1.1" fill="#fff"/><circle cx="71.2" cy="42.8" r="1.1" fill="#fff"/>
-  <ellipse cx="43" cy="52" rx="5" ry="3" fill="#fda4af" opacity=".8"/><ellipse cx="77" cy="52" rx="5" ry="3" fill="#fda4af" opacity=".8"/>
+  <ellipse cx="43" cy="52" rx="5" ry="3" fill="#c9a39a" opacity=".8"/><ellipse cx="77" cy="52" rx="5" ry="3" fill="#c9a39a" opacity=".8"/>
   <ellipse id="ghostMouthOpen" cx="60" cy="57" rx="5" ry="1" fill="#881337" opacity="0"/>
-  <path id="ghostMouth" d="M54 55 Q60 60 66 55" stroke="#be185d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path id="ghostMouth" d="M54 55 Q60 60 66 55" stroke="#8a5a52" stroke-width="2.4" fill="none" stroke-linecap="round"/>
   <path d="M44 72 L76 72 L86 132 L34 132Z" fill="url(#dress)"/>
-  <path d="M44 78 L24 108" stroke="#ffe4e6" stroke-width="9" stroke-linecap="round"/>
-  <path d="M76 78 L96 104" stroke="#ffe4e6" stroke-width="9" stroke-linecap="round"/>
-  <g transform="rotate(-24 60 118)"><ellipse cx="48" cy="124" rx="20" ry="15" fill="#b45309"/><ellipse cx="48" cy="124" rx="8" ry="6" fill="#451a03"/><rect x="62" y="118" width="44" height="7" rx="3" fill="#78350f"/></g>
-  <path d="M50 132 L46 176" stroke="#ffe4e6" stroke-width="10" stroke-linecap="round"/>
-  <path d="M70 132 L74 176" stroke="#ffe4e6" stroke-width="10" stroke-linecap="round"/>
+  <path d="M44 78 L24 108" stroke="#e8ddd6" stroke-width="9" stroke-linecap="round"/>
+  <path d="M76 78 L96 104" stroke="#e8ddd6" stroke-width="9" stroke-linecap="round"/>
+  <g transform="rotate(-24 60 118)"><ellipse cx="48" cy="124" rx="20" ry="15" fill="#6b4a2f"/><ellipse cx="48" cy="124" rx="8" ry="6" fill="#451a03"/><rect x="62" y="118" width="44" height="7" rx="3" fill="#4a3421"/></g>
+  <path d="M50 132 L46 176" stroke="#e8ddd6" stroke-width="10" stroke-linecap="round"/>
+  <path d="M70 132 L74 176" stroke="#e8ddd6" stroke-width="10" stroke-linecap="round"/>
   <ellipse cx="44" cy="180" rx="9" ry="5" fill="#111"/><ellipse cx="76" cy="180" rx="9" ry="5" fill="#111"/>
  </svg>
- <div class="row"><button id="ghostMute" class="chip small">Mute her</button><button id="ghostHide" class="chip small">Hide</button></div>
+ <div class="row"><button id="ghostMute" class="chip small">Mute</button><button id="ghostHide" class="chip small">Hide</button></div>
 </div>
-<button id="ghostShow" class="hidden">👻 Ghost</button>
+<button id="ghostShow" class="hidden">Ghost</button>
 
 <nav>
- <button data-tab="play" class="sel">🎸 Play</button>
- <button data-tab="jam">🎧 Jam</button>
- <button data-tab="tuner">🎯 Tuner</button>
- <button data-tab="live">🎤 Live</button>
- <button data-tab="demo">🎬 Demo</button>
+ <button data-tab="play" class="sel"> Play</button>
+ <button data-tab="jam"> Jam</button>
+ <button data-tab="tuner"> Tuner</button>
+ <button data-tab="live"> Live</button>
+ <button data-tab="demo"> Demo</button>
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tonal/browser/tonal.min.js"></script>
